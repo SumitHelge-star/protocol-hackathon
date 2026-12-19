@@ -1,0 +1,170 @@
+"use client"
+
+import { Check, Loader2, RefreshCw, ShieldCheck, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { ACTION_LABEL, recommendAction } from "@/lib/report"
+import { useDemo } from "@/lib/store"
+import type { FollowUpScenario, Incident, ResponseAction } from "@/lib/types"
+import { cn } from "@/lib/utils"
+import { ActionStatusBadge, formatDateTime } from "./badges"
+
+export function ActionCard({ action, compact }: { action: ResponseAction; compact?: boolean }) {
+  const approve = useDemo((s) => s.approve)
+  const reject = useDemo((s) => s.reject)
+  return (
+    <div className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-sm font-medium text-pretty">{action.title}</span>
+        <ActionStatusBadge status={action.status} />
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {action.steps.map((s) => (
+          <span key={s} className="rounded border border-border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+            {ACTION_LABEL[s]}
+          </span>
+        ))}
+      </div>
+      {!compact ? <p className="text-sm leading-relaxed text-foreground/85 text-pretty">{action.reasoning}</p> : null}
+      {action.status === "Pending" ? (
+        <div className="flex gap-2">
+          <Button size="sm" onClick={() => approve(action.id)}>
+            <Check data-icon="inline-start" aria-hidden="true" />
+            Approve
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => reject(action.id)}>
+            <X data-icon="inline-start" aria-hidden="true" />
+            Reject
+          </Button>
+        </div>
+      ) : action.status === "Approved" ? (
+        <p className="flex items-center gap-2 text-sm text-sev-medium" aria-live="polite">
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          Executing simulated containment...
+        </p>
+      ) : (
+        <p className="font-mono text-xs text-muted-foreground">
+          {action.status} by {action.decidedBy} at {action.decidedAt ? formatDateTime(action.decidedAt) : "-"}
+        </p>
+      )}
+    </div>
+  )
+}
+
+const SCENARIOS: { value: FollowUpScenario; label: string; hint: string }[] = [
+  { value: "clean", label: "Clean", hint: "Only the real user from their usual IP and laptop." },
+  { value: "persistent", label: "Persistent attacker", hint: "Attacker reuses the token and the MFA device it registered." },
+]
+
+export function ResponsePanel({ incident }: { incident: Incident }) {
+  const actions = useDemo((s) => s.actions)
+  const alertById = useDemo((s) => s.alertById)
+  const scenario = useDemo((s) => s.scenario)
+  const verifyResults = useDemo((s) => s.verifyResults)
+  const { setScenario, simulateFollowUp, propose } = useDemo.getState()
+
+  const own = actions.filter((a) => a.incidentId === incident.id)
+  const current = [...own].reverse().find((a) => a.status === "Pending" || a.status === "Approved")
+  const history = own.filter((a) => a !== current).reverse()
+  const results = verifyResults.filter((r) => r.incidentId === incident.id).reverse()
+  const canPropose =
+    !current &&
+    (incident.status === "Open" || incident.status === "Reopened") &&
+    recommendAction(incident, incident.alertIds.map((id) => alertById[id])) !== null
+
+  return (
+    <Card className={cn("gap-4", current?.status === "Pending" && "border-primary/50")}>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-sm">
+          <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
+          Response
+        </CardTitle>
+        <CardDescription>Simulated actions. Nothing runs without analyst approval.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {current ? <ActionCard action={current} /> : null}
+
+        {canPropose ? (
+          <Button variant="outline" size="sm" onClick={() => propose(incident.id)}>
+            <RefreshCw data-icon="inline-start" aria-hidden="true" />
+            Propose a response action
+          </Button>
+        ) : null}
+
+        {!current && !canPropose && incident.status === "Open" ? (
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            No containment recommended. Severity and evidence are below the response threshold.
+          </p>
+        ) : null}
+
+        {incident.status === "Contained" ? (
+          <div className="flex flex-col gap-3 rounded-md border border-sev-medium/40 bg-sev-medium/5 p-3">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-sm font-medium">Verify containment</span>
+              <span className="text-xs leading-relaxed text-muted-foreground">
+                Generate follow-up logs and re-run detection, including R6 Persistence After Containment.
+              </span>
+            </div>
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="sr-only">Follow-up scenario</legend>
+              {SCENARIOS.map((s) => (
+                <label
+                  key={s.value}
+                  className={cn(
+                    "flex cursor-pointer items-start gap-2 rounded-md border p-2 text-sm",
+                    scenario === s.value ? "border-primary/60 bg-primary/5" : "border-border",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="scenario"
+                    value={s.value}
+                    checked={scenario === s.value}
+                    onChange={() => setScenario(s.value)}
+                    className="mt-1 accent-primary"
+                  />
+                  <span className="flex flex-col gap-0.5">
+                    <span>{s.label}</span>
+                    <span className="text-xs text-muted-foreground">{s.hint}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <Button size="sm" onClick={() => simulateFollowUp(incident.id)}>
+              Simulate follow-up logs
+            </Button>
+          </div>
+        ) : null}
+
+        {results.map((r) => (
+          <div
+            key={r.at + r.eventIds[0]}
+            className={cn(
+              "flex flex-col gap-1 rounded-md border p-3 text-sm",
+              r.outcome === "Resolved" ? "border-sev-low/40 bg-sev-low/5" : "border-sev-critical/40 bg-sev-critical/5",
+            )}
+          >
+            <span className={cn("font-medium", r.outcome === "Resolved" ? "text-sev-low" : "text-sev-critical")}>
+              Verification {r.outcome === "Resolved" ? "passed" : "failed"}
+            </span>
+            <span className="text-xs leading-relaxed text-muted-foreground">
+              {r.eventIds.length} follow-up events ({r.scenario}).{" "}
+              {r.offendingEventIds.length
+                ? `R6 matched ${r.offendingEventIds.join(", ")}.`
+                : "No rule matched any follow-up event."}
+            </span>
+          </div>
+        ))}
+
+        {history.length ? (
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Action history</span>
+            {history.map((a) => (
+              <ActionCard key={a.id} action={a} compact />
+            ))}
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  )
+}
