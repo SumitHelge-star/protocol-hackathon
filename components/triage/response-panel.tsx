@@ -1,6 +1,17 @@
 "use client"
 
+import { useState } from "react"
 import { Check, Loader2, RefreshCw, ShieldCheck, X } from "lucide-react"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ACTION_LABEL, recommendAction } from "@/lib/report"
@@ -9,45 +20,104 @@ import type { FollowUpScenario, Incident, ResponseAction } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { ActionStatusBadge, formatDateTime } from "./badges"
 
-export function ActionCard({ action, compact }: { action: ResponseAction; compact?: boolean }) {
+export function ActionCard({
+  action,
+  compact,
+  targetUser,
+}: {
+  action: ResponseAction
+  compact?: boolean
+  targetUser?: string
+}) {
   const approve = useDemo((s) => s.approve)
   const reject = useDemo((s) => s.reject)
+  const busyActionId = useDemo((s) => s.busyActionId)
+  const incidents = useDemo((s) => s.incidents)
+  const [confirmKind, setConfirmKind] = useState<"approve" | "reject" | null>(null)
+
+  const incident = incidents.find((i) => i.id === action.incidentId)
+  const target = targetUser ?? incident?.user ?? "target account"
+  const isBusy = busyActionId === action.id
+  const stepLabels = action.steps.map((s) => ACTION_LABEL[s]).join(" + ")
+
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-sm font-medium text-pretty">{action.title}</span>
-        <ActionStatusBadge status={action.status} />
-      </div>
-      <div className="flex flex-wrap gap-1">
-        {action.steps.map((s) => (
-          <span key={s} className="rounded border border-border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-            {ACTION_LABEL[s]}
-          </span>
-        ))}
-      </div>
-      {!compact ? <p className="text-sm leading-relaxed text-foreground/85 text-pretty">{action.reasoning}</p> : null}
-      {action.status === "Pending" ? (
-        <div className="flex gap-2">
-          <Button size="sm" onClick={() => approve(action.id)}>
-            <Check data-icon="inline-start" aria-hidden="true" />
-            Approve
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => reject(action.id)}>
-            <X data-icon="inline-start" aria-hidden="true" />
-            Reject
-          </Button>
+    <>
+      <div className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
+        <div className="flex items-start justify-between gap-2">
+          <span className="text-sm font-medium text-pretty">{action.title}</span>
+          <ActionStatusBadge status={action.status} />
         </div>
-      ) : action.status === "Approved" ? (
-        <p className="flex items-center gap-2 text-sm text-sev-medium" aria-live="polite">
-          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          Executing simulated containment...
-        </p>
-      ) : (
-        <p className="font-mono text-xs text-muted-foreground">
-          {action.status} by {action.decidedBy} at {action.decidedAt ? formatDateTime(action.decidedAt) : "-"}
-        </p>
-      )}
-    </div>
+        <div className="flex flex-wrap gap-1">
+          {action.steps.map((s) => (
+            <span key={s} className="rounded border border-border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+              {ACTION_LABEL[s]}
+            </span>
+          ))}
+        </div>
+        {!compact ? <p className="text-sm leading-relaxed text-foreground/85 text-pretty">{action.reasoning}</p> : null}
+        {action.status === "Pending" ? (
+          <div className="flex gap-2">
+            <Button size="sm" disabled={isBusy} onClick={() => setConfirmKind("approve")}>
+              {isBusy ? (
+                <Loader2 className="animate-spin" data-icon="inline-start" aria-hidden="true" />
+              ) : (
+                <Check data-icon="inline-start" aria-hidden="true" />
+              )}
+              Approve
+            </Button>
+            <Button size="sm" variant="outline" disabled={isBusy} onClick={() => setConfirmKind("reject")}>
+              <X data-icon="inline-start" aria-hidden="true" />
+              Reject
+            </Button>
+          </div>
+        ) : action.status === "Approved" ? (
+          <p className="flex items-center gap-2 text-sm text-sev-medium" aria-live="polite">
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            Executing simulated containment...
+          </p>
+        ) : (
+          <p className="font-mono text-xs text-muted-foreground">
+            {action.status} by {action.decidedBy} at {action.decidedAt ? formatDateTime(action.decidedAt) : "-"}
+          </p>
+        )}
+      </div>
+
+      <AlertDialog open={confirmKind !== null} onOpenChange={(open) => !open && setConfirmKind(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirmKind === "approve" ? "Confirm Simulated Containment" : "Confirm Reject Action"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmKind === "approve"
+                ? "This is a SIMULATED action. Nothing real will change. Approve?"
+                : "Rejecting this recommendation leaves the incident Open without containment. Reject?"}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <dl className="grid grid-cols-[5.5rem_1fr] gap-x-2 gap-y-1 rounded-md border border-border bg-background p-2.5 text-xs">
+            <dt className="text-muted-foreground">Action</dt>
+            <dd className="font-mono">{stepLabels}</dd>
+            <dt className="text-muted-foreground">Target</dt>
+            <dd className="font-mono">{target}</dd>
+            <dt className="text-muted-foreground">Incident</dt>
+            <dd className="font-mono">{action.incidentId}</dd>
+          </dl>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isBusy}
+              onClick={() => {
+                if (confirmKind === "approve") approve(action.id)
+                else if (confirmKind === "reject") reject(action.id)
+                setConfirmKind(null)
+              }}
+            >
+              {confirmKind === "approve" ? "Approve (Simulated)" : "Reject"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   )
 }
 
@@ -61,12 +131,14 @@ export function ResponsePanel({ incident }: { incident: Incident }) {
   const alertById = useDemo((s) => s.alertById)
   const scenario = useDemo((s) => s.scenario)
   const verifyResults = useDemo((s) => s.verifyResults)
+  const busyIncidentId = useDemo((s) => s.busyIncidentId)
   const { setScenario, simulateFollowUp, propose } = useDemo.getState()
 
   const own = actions.filter((a) => a.incidentId === incident.id)
   const current = [...own].reverse().find((a) => a.status === "Pending" || a.status === "Approved")
   const history = own.filter((a) => a !== current).reverse()
   const results = verifyResults.filter((r) => r.incidentId === incident.id).reverse()
+  const isBusy = busyIncidentId === incident.id
   const canPropose =
     !current &&
     (incident.status === "Open" || incident.status === "Reopened") &&
@@ -82,10 +154,10 @@ export function ResponsePanel({ incident }: { incident: Incident }) {
         <CardDescription>Simulated actions. Nothing runs without analyst approval.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {current ? <ActionCard action={current} /> : null}
+        {current ? <ActionCard action={current} targetUser={incident.user} /> : null}
 
         {canPropose ? (
-          <Button variant="outline" size="sm" onClick={() => propose(incident.id)}>
+          <Button variant="outline" size="sm" disabled={isBusy} onClick={() => propose(incident.id)}>
             <RefreshCw data-icon="inline-start" aria-hidden="true" />
             Propose a response action
           </Button>
@@ -130,7 +202,8 @@ export function ResponsePanel({ incident }: { incident: Incident }) {
                 </label>
               ))}
             </fieldset>
-            <Button size="sm" onClick={() => simulateFollowUp(incident.id)}>
+            <Button size="sm" disabled={isBusy} onClick={() => simulateFollowUp(incident.id)}>
+              {isBusy ? <Loader2 className="animate-spin" data-icon="inline-start" aria-hidden="true" /> : null}
               Simulate follow-up logs
             </Button>
           </div>
@@ -160,7 +233,7 @@ export function ResponsePanel({ incident }: { incident: Incident }) {
           <div className="flex flex-col gap-2">
             <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Action history</span>
             {history.map((a) => (
-              <ActionCard key={a.id} action={a} compact />
+              <ActionCard key={a.id} action={a} compact targetUser={incident.user} />
             ))}
           </div>
         ) : null}

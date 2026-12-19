@@ -13,8 +13,8 @@ import {
 } from "@/components/ui/dialog"
 
 const CONSTRAINTS = [
-  { title: "Synthetic data only", body: "Every user, IP, device and file in TriageIQ is generated for this demo. Nothing is read from a real system." },
-  { title: "No real system changes", body: "Response actions only update this in-browser state and write a simulated log line. No API is called." },
+  { title: "Demo mode: no authentication, synthetic data only", body: "This app runs in unauthenticated demo mode with per-browser-tab session isolation. Every user, IP, device and file is synthetic." },
+  { title: "No real system changes", body: "Response actions only update simulated backend/session state and write a simulated log line. No external endpoint or IAM API is called." },
   { title: "Human approval required", body: "No containment step runs automatically. Every action waits for an analyst to approve or reject it." },
   { title: "Evidence for every finding", body: "Each finding links to the exact raw log lines that triggered it, so conclusions can be checked." },
   { title: "No secrets or credentials", body: "The code ships no keys or tokens. The AI summary uses a template that can later be swapped for an LLM call." },

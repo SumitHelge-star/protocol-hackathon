@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { SEVERITY_RANK } from "@/lib/correlation"
 import { RULES } from "@/lib/detection"
+import { getIncidentUsers } from "@/lib/report"
 import { useDemo } from "@/lib/store"
 import type { Incident, RuleId } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -20,9 +21,11 @@ function priority(i: Incident) {
 export function IncidentSpotlight() {
   const incidents = useDemo((s) => s.incidents)
   const actions = useDemo((s) => s.actions)
+  const alertById = useDemo((s) => s.alertById)
   const eventCount = useDemo((s) => s.events.length)
   const top = [...incidents].sort((a, b) => priority(b) - priority(a))[0]
   const stage = pipelineStage(top, actions, eventCount)
+  const topUsers = top ? getIncidentUsers(top, top.alertIds.map((id) => alertById[id])) : null
 
   return (
     <Card className={cn("gap-4 px-5 py-4", top?.severity === "Critical" && "border-sev-critical/50")}>
@@ -34,6 +37,11 @@ export function IncidentSpotlight() {
               <SeverityBadge severity={top.severity} />
               <StatusBadge status={top.status} />
               <ConfidenceBadge value={top.confidence} />
+              {topUsers && topUsers.extraCount > 0 ? (
+                <span className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                  {topUsers.label}
+                </span>
+              ) : null}
             </div>
             <h2 className="text-lg font-semibold text-balance">{top.title}</h2>
             <p className="text-sm text-muted-foreground">

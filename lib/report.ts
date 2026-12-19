@@ -147,3 +147,17 @@ export function recommendAction(incident: Incident, alerts: Alert[]): Recommenda
   }
   return null
 }
+
+/** Collects all distinct users referenced by an incident's alerts, formatted as `primary +N` when >1. */
+export function getIncidentUsers(incident: Incident, alerts: Array<Alert | undefined>) {
+  const users = [incident.user]
+  for (const a of alerts) {
+    if (a?.user && !users.includes(a.user)) users.push(a.user)
+  }
+  const extraCount = Math.max(0, users.length - 1)
+  return {
+    users,
+    extraCount,
+    label: extraCount > 0 ? `${incident.user} +${extraCount}` : incident.user,
+  }
+}

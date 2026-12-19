@@ -23,6 +23,9 @@ export function LiveLogFeed() {
   const streaming = useDemo((s) => s.streaming)
   const speed = useDemo((s) => s.speed)
   const streamedCount = useDemo((s) => s.streamedCount)
+  const remoteSeedCount = useDemo((s) => s.remoteSeedEvents.length)
+  const backendMode = useDemo((s) => s.backendMode)
+  const seedTotal = backendMode === "supabase" && remoteSeedCount > 0 ? remoteSeedCount : TOTAL_SEED_EVENTS
   const { startStream, pauseStream, setSpeed, ingestAll, selectEvent } = useDemo.getState()
   const scrollRef = useRef<HTMLDivElement>(null)
 
@@ -31,14 +34,14 @@ export function LiveLogFeed() {
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" })
   }, [events.length])
 
-  const done = streamedCount >= TOTAL_SEED_EVENTS
+  const done = streamedCount >= seedTotal
 
   return (
     <Card className="gap-0 py-0">
       <CardHeader className="border-b border-border py-3">
         <CardTitle className="text-sm">Live log feed</CardTitle>
         <CardDescription className="font-mono text-xs">
-          {streamedCount}/{TOTAL_SEED_EVENTS} seed events ingested
+          {streamedCount}/{seedTotal} seed events ingested
           {events.length > streamedCount ? ` + ${events.length - streamedCount} response/follow-up` : ""}
         </CardDescription>
         <CardAction className="flex items-center gap-1.5">

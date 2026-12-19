@@ -1,38 +1,83 @@
 "use client"
 
 import Link from "next/link"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import useSWR from "swr"
 import { ArrowLeft, Sparkles } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { attackPhase, buildFindings, generateSummary } from "@/lib/report"
+import { getDemoSessionHeaders } from "@/lib/demo-session"
+import { attackPhase, buildFindings, generateSummary, getIncidentUsers, type Finding } from "@/lib/report"
 import { useDemo } from "@/lib/store"
-import type { LogEvent } from "@/lib/types"
+import type { Alert, Incident, LogEvent, ResponseAction, VerifyResult } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { ConfidenceBadge, formatDateTime, formatTime, MitreTag, SeverityBadge, SeverityDot, StatusBadge } from "./badges"
 import { EVENT_TYPE_STYLE } from "./live-log-feed"
 import { PipelineStrip, pipelineStage } from "./pipeline-strip"
 import { ResponsePanel } from "./response-panel"
 
+interface RemoteIncidentDetail {
+  incident: Incident
+  alerts: Alert[]
+  findings: Finding[]
+  events: LogEvent[]
+  actions: ResponseAction[]
+  verificationRuns: VerifyResult[]
+}
+
+async function fetchDetail(url: string): Promise<RemoteIncidentDetail | null> {
+  const res = await fetch(url, {
+    headers: getDemoSessionHeaders(),
+  })
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`Failed to fetch incident (${res.status})`)
+  return res.json() as Promise<RemoteIncidentDetail>
+}
+
 export function IncidentDetail({ id }: { id: string }) {
-  const incident = useDemo((s) => s.incidents.find((i) => i.id === id))
+  const storeIncident = useDemo((s) => s.incidents.find((i) => i.id === id))
   const alertById = useDemo((s) => s.alertById)
   const eventById = useDemo((s) => s.eventById)
   const eventSeverity = useDemo((s) => s.eventSeverity)
-  const actions = useDemo((s) => s.actions)
+  const storeActions = useDemo((s) => s.actions)
   const eventCount = useDemo((s) => s.events.length)
   const selectEvent = useDemo((s) => s.selectEvent)
   const hydrated = useDemo((s) => s.hydrated)
+  const backendMode = useDemo((s) => s.backendMode)
+  const recordVerifyResult = useDemo((s) => s.recordVerifyResult)
   const [highlight, setHighlight] = useState<{ ids: Set<string>; key: number }>({ ids: new Set(), key: 0 })
 
-  const alerts = useMemo(() => (incident ? incident.alertIds.map((a) => alertById[a]).filter(Boolean) : []), [incident, alertById])
-  const events = useMemo(
-    () => (incident ? incident.eventIds.map((e) => eventById[e]).filter((e): e is LogEvent => Boolean(e)) : []),
-    [incident, eventById],
+  const { data: remoteDetail, isLoading: remoteLoading } = useSWR<RemoteIncidentDetail | null>(
+    backendMode === "supabase" ? `/api/incidents/${id}` : null,
+    fetchDetail,
+    { revalidateOnFocus: true },
   )
-  const findings = useMemo(() => buildFindings(alerts, new Map(Object.entries(eventById))), [alerts, eventById])
+
+  useEffect(() => {
+    if (!remoteDetail?.verificationRuns?.length) return
+    for (const run of remoteDetail.verificationRuns) recordVerifyResult(run)
+  }, [remoteDetail, recordVerifyResult])
+
+  const incident = remoteDetail?.incident ?? storeIncident
+  const actions = remoteDetail?.actions ?? storeActions
+  const alerts = useMemo(
+    () =>
+      remoteDetail?.alerts ??
+      (incident ? incident.alertIds.map((a) => alertById[a]).filter(Boolean) : []),
+    [remoteDetail, incident, alertById],
+  )
+  const events = useMemo(
+    () =>
+      remoteDetail?.events ??
+      (incident ? incident.eventIds.map((e) => eventById[e]).filter((e): e is LogEvent => Boolean(e)) : []),
+    [remoteDetail, incident, eventById],
+  )
+  const findings = useMemo(
+    () => remoteDetail?.findings ?? buildFindings(alerts, new Map(Object.entries(eventById))),
+    [remoteDetail, alerts, eventById],
+  )
   const summary = useMemo(() => (incident ? generateSummary({ incident, alerts, events }) : null), [incident, alerts, events])
 
-  if (!hydrated) {
+  if (!hydrated || (backendMode === "supabase" && remoteLoading && !incident)) {
     return <div className="mx-auto h-40 max-w-7xl animate-pulse rounded-lg bg-muted/40" aria-busy="true" aria-label="Loading incident" />
   }
 
@@ -50,6 +95,7 @@ export function IncidentDetail({ id }: { id: string }) {
 
   const flagged = new Set(alerts.flatMap((a) => a.eventIds))
   const files = [...new Set(events.filter((e) => e.resource && flagged.has(e.id)).map((e) => e.resource as string))]
+  const usersInfo = getIncidentUsers(incident, alerts)
 
   const showEvidence = (ids: string[]) => {
     setHighlight((h) => ({ ids: new Set(ids), key: h.key + 1 }))
@@ -68,6 +114,11 @@ export function IncidentDetail({ id }: { id: string }) {
           <SeverityBadge severity={incident.severity} />
           <StatusBadge status={incident.status} />
           <ConfidenceBadge value={incident.confidence} />
+          {usersInfo.extraCount > 0 ? (
+            <span className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+              {usersInfo.label}
+            </span>
+          ) : null}
         </div>
         <h1 className="text-xl font-semibold tracking-tight text-balance">{incident.title}</h1>
         <p className="text-sm text-muted-foreground">
@@ -182,7 +233,7 @@ export function IncidentDetail({ id }: { id: string }) {
             <CardContent>
               <dl className="flex flex-col gap-3 text-sm">
                 {[
-                  ["User", [incident.user]],
+                  ["User", usersInfo.users],
                   ["IPs", incident.ips],
                   ["Devices", incident.devices],
                   ["Files touched", files.length ? files : ["none"]],
