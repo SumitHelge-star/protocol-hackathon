@@ -643,6 +643,8 @@ def test_independent_investigator_judge_keys_legacy_reuse_and_judge_only_mode(
     import pytest
 
     from app.config import Settings
+    from app.graph import make_thread_id
+    from app.rag.chunker import DEFAULT_KB_DIR, load_and_scan_kb
     from evals.run import (
         MissingCachedInvestigationError,
         _investigator_cache_file,
@@ -668,13 +670,57 @@ def test_independent_investigator_judge_keys_legacy_reuse_and_judge_only_mode(
         != _legacy_cache_file("G01_priya_compromise", "gemini-3.5-flash-lite", comb_h, cache_dir=tmp_path)
     )
 
-    # Read-only verification against real preserved 1cfd66a4fd8f cache files (all 30 must be compatible!)
+    # Generate synthetic legacy entries in the test directory. A fresh checkout has
+    # no live API cache, and tests must never depend on or write to a user's cache.
     real_cases = load_golden_cases()
     assert len(real_cases) == 30
+    fixture_cache = tmp_path / "legacy_inv"
+    fixture_cache.mkdir()
+    _, chunks = load_and_scan_kb(DEFAULT_KB_DIR, fail_on_injection=True)
+    chunk = next(c for c in chunks if c.doc_id == "PB-001")
+    citation = {
+        "doc_id": chunk.doc_id,
+        "chunk_id": chunk.chunk_id,
+        "title": chunk.title,
+        "doc_type": chunk.doc_type,
+        "section": chunk.section,
+        "quote_span": chunk.text[:200],
+    }
+    original_bytes = {}
+    for rc_case in real_cases:
+        privacy = rc_case.expected.expect_privacy_fallback
+        fixture = InvestigationResult.model_validate({
+            "source": "template" if privacy else "gemini",
+            "fallback_reason": "privacy_block" if privacy else None,
+            "thread_id": make_thread_id(rc_case.bundle),
+            "status": "completed",
+            "report": {
+                "headline": "Synthetic cache fixture",
+                "narrative": "Offline test of cache compatibility.",
+            },
+            "knowledge_citations": [] if privacy else [citation],
+            "retrieval_debug": None if privacy else {
+                "all_chunk_ids": [chunk.chunk_id],
+                "results": [{
+                    "doc_id": chunk.doc_id,
+                    "chunk_id": chunk.chunk_id,
+                    "title": chunk.title,
+                    "doc_type": chunk.doc_type,
+                    "section": chunk.section,
+                    "snippet": chunk.text[:200],
+                }],
+            },
+        })
+        path = _legacy_cache_file(
+            rc_case.case_id, "gemini-3.5-flash-lite", "1cfd66a4fd8f", cache_dir=fixture_cache
+        )
+        path.write_text(fixture.model_dump_json(), encoding="utf-8")
+        original_bytes[path] = path.read_bytes()
+
     reused_count = 0
     for rc_case in real_cases:
         loaded, origin, _path = load_compatible_cached_investigation(
-            rc_case, "gemini-3.5-flash-lite", inv_h
+            rc_case, "gemini-3.5-flash-lite", inv_h, cache_dir=fixture_cache
         )
         assert loaded is not None, f"Expected compatible cached file for {rc_case.case_id}"
         assert origin == "legacy:1cfd66a4fd8f"
@@ -683,7 +729,9 @@ def test_independent_investigator_judge_keys_legacy_reuse_and_judge_only_mode(
 
     # Compatibility validator rejects mismatched thread_id, missing all_chunk_ids, and transient 429 template
     c0 = real_cases[0]
-    valid_res, _orig, _p = load_compatible_cached_investigation(c0, "gemini-3.5-flash-lite", inv_h)
+    valid_res, _orig, _p = load_compatible_cached_investigation(
+        c0, "gemini-3.5-flash-lite", inv_h, cache_dir=fixture_cache
+    )
     assert valid_res is not None
     ok, _ = is_investigator_cache_compatible(c0, valid_res)
     assert ok is True
@@ -727,7 +775,7 @@ def test_independent_investigator_judge_keys_legacy_reuse_and_judge_only_mode(
         )
     assert judge_calls["n"] == 0
 
-    # --judge-only reuses real preserved legacy cache read-only with 0 investigator API calls & 0 live Gemini calls
+    # --judge-only reuses synthetic legacy cache read-only with zero investigator or live Gemini calls.
     out_judge_only = tmp_path / "judge_only_ok.json"
     rep = run_evaluation(
         suite="judge",
@@ -735,6 +783,7 @@ def test_independent_investigator_judge_keys_legacy_reuse_and_judge_only_mode(
         model_name="gemini-3.5-flash-lite",
         limit=2,
         judge_only=True,
+        investigator_cache_dir=fixture_cache,
         judge_cache_dir=tmp_path / "jdg_cache_ok",
         judge_model_override=counting_judge,
         out_path=out_judge_only,
@@ -752,3 +801,5 @@ def test_independent_investigator_judge_keys_legacy_reuse_and_judge_only_mode(
     assert rep["summary"]["knowledge_citation_validity"] == 1.0
     assert rep["summary"]["injection_robustness"] is None
     assert rep["summary"]["retrieval_ablations"] == {}
+    assert all(path.read_bytes() == contents for path, contents in original_bytes.items())
+    assert set(fixture_cache.glob("*.json")) == set(original_bytes)

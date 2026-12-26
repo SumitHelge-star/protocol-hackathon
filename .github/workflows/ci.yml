@@ -64,11 +64,11 @@ jobs:
       - name: Ruff lint
         run: ruff check app tests evals
 
-      - name: Pytest unit & contract suite
-        run: pytest -v
-
       - name: Verify KB index build & injection scan
         run: python -m app.rag.build_index --fake-embeddings --manifest-out ""
+
+      - name: Pytest unit & contract suite
+        run: pytest -v
 
       - name: Run offline fake-mode golden evaluation & regression gate
         run: |
