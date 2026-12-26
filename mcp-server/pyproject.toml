@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "TriageIQ MCP Server exposing read-only SOC triage tools, resources, and single pending proposal action"
 requires-python = ">=3.12"
 dependencies = [
-  "mcp==1.30.0",
+  "mcp==2.4.1",
   "httpx>=0.28.0",
   "pydantic>=2.10.0",
   "pydantic-settings>=2.7.0",
