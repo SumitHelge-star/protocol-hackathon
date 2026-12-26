@@ -74,18 +74,40 @@ const BUCKET_MS = 5 * 60 * 1000
 
 export function TrendChart() {
   const events = useDemo((s) => s.events)
+  const appMode = useDemo((s) => s.appMode)
 
   const buckets = new Map<number, { other: number; failed: number }>()
-  const start = new Date("2026-12-19T08:00:00Z").getTime()
-  const end = Math.max(new Date("2026-12-19T10:00:00Z").getTime(), ...events.map((e) => new Date(e.timestamp).getTime()))
-  for (let t = start; t < end; t += BUCKET_MS) buckets.set(t, { other: 0, failed: 0 })
-  for (const e of events) {
-    const t = new Date(e.timestamp).getTime()
-    const key = start + Math.floor((t - start) / BUCKET_MS) * BUCKET_MS
-    const b = buckets.get(key) ?? { other: 0, failed: 0 }
-    if (e.eventType === "login_failed") b.failed++
-    else b.other++
-    buckets.set(key, b)
+  if (appMode === "demo") {
+    const start = new Date("2026-12-19T08:00:00Z").getTime()
+    const maxEventTs = Math.max(start, ...events.map((e) => new Date(e.timestamp).getTime()).filter(Number.isFinite))
+    const end = Math.min(Math.max(new Date("2026-12-19T10:00:00Z").getTime(), maxEventTs), start + 6 * 3600 * 1000)
+    for (let t = start; t < end; t += BUCKET_MS) buckets.set(t, { other: 0, failed: 0 })
+    for (const e of events) {
+      const t = new Date(e.timestamp).getTime()
+      if (!Number.isFinite(t)) continue
+      const key = start + Math.floor((t - start) / BUCKET_MS) * BUCKET_MS
+      const b = buckets.get(key) ?? { other: 0, failed: 0 }
+      if (e.eventType === "login_failed") b.failed++
+      else b.other++
+      buckets.set(key, b)
+    }
+  } else if (events.length > 0) {
+    const times = events.map((e) => new Date(e.timestamp).getTime()).filter(Number.isFinite)
+    const minTs = Math.min(...times)
+    const maxTs = Math.max(...times)
+    const span = maxTs - minTs
+    const bucketSize = span > 4 * 3600 * 1000 ? Math.max(BUCKET_MS, Math.ceil(span / 24)) : BUCKET_MS
+    const anchor = Math.floor(minTs / bucketSize) * bucketSize
+    for (let t = anchor; t <= maxTs; t += bucketSize) buckets.set(t, { other: 0, failed: 0 })
+    for (const e of events) {
+      const t = new Date(e.timestamp).getTime()
+      if (!Number.isFinite(t)) continue
+      const key = anchor + Math.floor((t - anchor) / bucketSize) * bucketSize
+      const b = buckets.get(key) ?? { other: 0, failed: 0 }
+      if (e.eventType === "login_failed") b.failed++
+      else b.other++
+      buckets.set(key, b)
+    }
   }
   const data = [...buckets.entries()].map(([t, v]) => ({ time: new Date(t).toISOString().slice(11, 16), ...v }))
 

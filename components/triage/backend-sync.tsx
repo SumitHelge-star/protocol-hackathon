@@ -28,18 +28,26 @@ interface StatsResponse {
 }
 
 export function BackendSync() {
+  const hydrated = useDemo((s) => s.hydrated)
   const setBackendMode = useDemo((s) => s.setBackendMode)
   const syncFromRemote = useDemo((s) => s.syncFromRemote)
   const backendMode = useDemo((s) => s.backendMode)
+  const appMode = useDemo((s) => s.appMode)
+  const modeQuery = `mode=${appMode}`
 
-  const { data: stats, error: statsError } = useSWR<StatsResponse>("/api/stats", jsonFetcher, {
-    revalidateOnFocus: true,
-    refreshInterval: 15000,
-  })
+  const { data: stats, error: statsError } = useSWR<StatsResponse>(
+    hydrated ? `/api/stats?${modeQuery}` : null,
+    jsonFetcher,
+    {
+      revalidateOnFocus: true,
+      refreshInterval: 15000,
+    },
+  )
 
-  const isSupabase = Boolean(stats?.supabaseConnected) && backendMode !== "local"
+  const isSupabase = hydrated && Boolean(stats?.supabaseConnected) && backendMode !== "local"
 
   useEffect(() => {
+    if (!hydrated) return
     if (statsError) {
       if (shouldFallbackToLocal(statsError)) {
         setBackendMode("local", { notify: true })
@@ -51,10 +59,10 @@ export function BackendSync() {
         notify: !stats.supabaseConnected,
       })
     }
-  }, [stats, statsError, setBackendMode])
+  }, [hydrated, stats, statsError, setBackendMode])
 
   const { data: eventsRes, error: eventsError } = useSWR<{ events: LogEvent[] }>(
-    isSupabase ? "/api/events?limit=1000" : null,
+    isSupabase ? `/api/events?limit=1000&${modeQuery}` : null,
     jsonFetcher,
     { revalidateOnFocus: true },
   )
@@ -63,23 +71,24 @@ export function BackendSync() {
     incidents: Incident[]
     alerts: Alert[]
     actions: ResponseAction[]
-  }>(isSupabase ? "/api/incidents" : null, jsonFetcher, { revalidateOnFocus: true })
+  }>(isSupabase ? `/api/incidents?${modeQuery}` : null, jsonFetcher, { revalidateOnFocus: true })
 
   const { data: auditRes, error: auditError } = useSWR<{ audit: AuditEntry[] }>(
-    isSupabase ? "/api/audit" : null,
+    isSupabase ? `/api/audit?${modeQuery}` : null,
     jsonFetcher,
     { revalidateOnFocus: true },
   )
 
   useEffect(() => {
+    if (!hydrated) return
     const err = eventsError ?? incidentsError ?? auditError
     if (err && shouldFallbackToLocal(err)) {
       setBackendMode("local", { notify: true })
     }
-  }, [eventsError, incidentsError, auditError, setBackendMode])
+  }, [hydrated, eventsError, incidentsError, auditError, setBackendMode])
 
   useEffect(() => {
-    if (backendMode !== "supabase") return
+    if (!hydrated || backendMode !== "supabase") return
     if (!eventsRes || !incidentsRes || !auditRes) return
     syncFromRemote({
       events: eventsRes.events,
@@ -88,7 +97,7 @@ export function BackendSync() {
       actions: incidentsRes.actions,
       audit: auditRes.audit,
     })
-  }, [backendMode, eventsRes, incidentsRes, auditRes, syncFromRemote])
+  }, [hydrated, backendMode, eventsRes, incidentsRes, auditRes, syncFromRemote])
 
   return null
 }

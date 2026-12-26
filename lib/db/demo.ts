@@ -1,10 +1,37 @@
 import { buildFollowUpBatch, SEED_EVENTS } from "@/lib/data"
+import type { AppMode } from "@/lib/types"
 import type { TypedSupabaseClient } from "@/lib/supabase/server"
 import type { TablesInsert } from "@/types/database"
 import { toLogEventInsert, upsertLogEvents } from "./events"
 
 export const TEMPLATE_ORG = "template"
 const TEMPLATE_START_ISO = "2026-12-19T10:00:00Z"
+const SEEDED_CACHE_TTL_MS = 60_000
+const seededOrgCacheByClient = new WeakMap<object, Map<string, number>>()
+
+function getClientSeedCache(client: TypedSupabaseClient): Map<string, number> {
+  let map = seededOrgCacheByClient.get(client)
+  if (!map) {
+    map = new Map<string, number>()
+    seededOrgCacheByClient.set(client, map)
+  }
+  return map
+}
+
+function markOrgSeeded(client: TypedSupabaseClient, org: string): void {
+  getClientSeedCache(client).set(org, Date.now() + SEEDED_CACHE_TTL_MS)
+}
+
+function isOrgCachedSeeded(client: TypedSupabaseClient, org: string): boolean {
+  const map = seededOrgCacheByClient.get(client)
+  const exp = map?.get(org)
+  if (!exp) return false
+  if (Date.now() > exp) {
+    map?.delete(org)
+    return false
+  }
+  return true
+}
 
 function buildTemplateRows(org: string): TablesInsert<"log_events">[] {
   const initialRows = SEED_EVENTS.map((e) => toLogEventInsert(e, org, "initial", true))
@@ -73,6 +100,7 @@ export async function seedDemoData(
       status: r.status,
       raw_line: r.raw_line,
       batch: r.batch,
+      source_kind: r.source_kind ?? "synthetic",
       is_active: r.batch === "initial",
     }))
   } else {
@@ -88,6 +116,7 @@ export async function seedDemoData(
     .from("demo_sessions")
     .upsert({ org, last_seen_at: new Date().toISOString() }, { onConflict: "org" })
   if (sessErr) throw sessErr
+  markOrgSeeded(client, org)
 
   const initialCount = rowsToUpsert.filter((r) => r.batch === "initial").length
   return {
@@ -101,6 +130,7 @@ export async function seedDemoData(
  */
 export async function ensureSessionSeeded(client: TypedSupabaseClient, org: string): Promise<void> {
   if (org === TEMPLATE_ORG) return
+  if (isOrgCachedSeeded(client, org)) return
   const { data: session, error: sessErr } = await client
     .from("demo_sessions")
     .select("org")
@@ -109,7 +139,8 @@ export async function ensureSessionSeeded(client: TypedSupabaseClient, org: stri
   if (sessErr) throw sessErr
 
   if (session) {
-    await client
+    markOrgSeeded(client, org)
+    void client
       .from("demo_sessions")
       .update({ last_seen_at: new Date().toISOString() })
       .eq("org", org)
@@ -124,9 +155,11 @@ export async function ensureSessionSeeded(client: TypedSupabaseClient, org: stri
   if (countErr) throw countErr
 
   if ((count ?? 0) > 0) {
-    await client
+    const { error: upErr } = await client
       .from("demo_sessions")
       .upsert({ org, last_seen_at: new Date().toISOString() }, { onConflict: "org" })
+    if (upErr) throw upErr
+    markOrgSeeded(client, org)
     return
   }
 
@@ -136,39 +169,129 @@ export async function ensureSessionSeeded(client: TypedSupabaseClient, org: stri
 export async function resetDemoData(
   client: TypedSupabaseClient,
   org: string,
+  mode: AppMode = "demo",
 ): Promise<{ initialCount: number; followUpTemplateCount: number }> {
   if (org === TEMPLATE_ORG) {
     throw new Error("Cannot reset immutable template org")
   }
+  getClientSeedCache(client).delete(org)
 
-  // Delete derived tables scoped strictly to the caller's `org` (never touching other sessions or `template`).
-  const derivedTables = [
-    "verification_runs",
-    "audit_log",
-    "response_actions",
-    "finding_events",
-    "findings",
-    "incident_alerts",
-    "incidents",
-    "alert_events",
-    "alerts",
-  ] as const
+  const [{ data: incRows, error: incSelErr }, { data: alertRows, error: alertSelErr }, { data: auditRows, error: audSelErr }] =
+    await Promise.all([
+      client.from("incidents").select("id, mode").eq("org", org),
+      client.from("alerts").select("id, mode").eq("org", org),
+      client.from("audit_log").select("id, incident_id, action").eq("org", org),
+    ])
+  if (incSelErr) throw incSelErr
+  if (alertSelErr) throw alertSelErr
+  if (audSelErr) throw audSelErr
 
-  for (const table of derivedTables) {
-    const { error } = await client.from(table).delete().eq("org", org)
+  const targetIncIds = (incRows ?? []).filter((r) => (r.mode ?? "demo") === mode).map((r) => r.id)
+  const targetAlertIds = (alertRows ?? []).filter((r) => (r.mode ?? "demo") === mode).map((r) => r.id)
+
+  const targetAuditIds = (auditRows ?? [])
+    .filter((r) => {
+      if (mode === "live") {
+        return (r.incident_id && targetIncIds.includes(r.incident_id)) || r.action.startsWith("live_")
+      }
+      return (r.incident_id && targetIncIds.includes(r.incident_id)) || (!r.incident_id && !r.action.startsWith("live_"))
+    })
+    .map((r) => r.id)
+
+  if (targetAuditIds.length > 0) {
+    const { error } = await client.from("audit_log").delete().eq("org", org).in("id", targetAuditIds)
     if (error) throw error
   }
 
-  const { error: delRespErr } = await client.from("log_events").delete().eq("org", org).eq("batch", "response")
-  if (delRespErr) throw delRespErr
+  if (targetIncIds.length > 0) {
+    const { data: fRows, error: fSelErr } = await client
+      .from("findings")
+      .select("id")
+      .eq("org", org)
+      .in("incident_id", targetIncIds)
+    if (fSelErr) throw fSelErr
+    const targetFindingIds = (fRows ?? []).map((f) => f.id)
 
-  const { error: delActiveFollowUpErr } = await client
-    .from("log_events")
-    .delete()
-    .eq("org", org)
-    .eq("is_active", true)
-    .in("batch", ["followup_clean", "followup_persistent"])
-  if (delActiveFollowUpErr) throw delActiveFollowUpErr
+    if (targetFindingIds.length > 0) {
+      const { error: feErr } = await client
+        .from("finding_events")
+        .delete()
+        .eq("org", org)
+        .in("finding_id", targetFindingIds)
+      if (feErr) throw feErr
+    }
+
+    await Promise.all([
+      client.from("analyst_feedback").delete().eq("org", org).in("incident_id", targetIncIds),
+      client.from("decision_outcomes").delete().eq("org", org).in("incident_id", targetIncIds),
+      client.from("ai_investigations").delete().eq("org", org).in("incident_id", targetIncIds),
+      client.from("verification_runs").delete().eq("org", org).in("incident_id", targetIncIds),
+      client.from("findings").delete().eq("org", org).in("incident_id", targetIncIds),
+      client.from("incident_alerts").delete().eq("org", org).in("incident_id", targetIncIds),
+      client.from("agent_memories").delete().eq("org", org),
+      client.from("org_preferences").delete().eq("org", org),
+    ]).then((results) => {
+      for (const r of results) {
+        if (r.error) throw r.error
+      }
+    })
+  } else {
+    await Promise.all([
+      client.from("agent_memories").delete().eq("org", org),
+      client.from("analyst_feedback").delete().eq("org", org),
+      client.from("decision_outcomes").delete().eq("org", org),
+      client.from("org_preferences").delete().eq("org", org),
+    ])
+  }
+
+  const parentDeletes: Array<PromiseLike<{ error: unknown }>> = [
+    client.from("response_actions").delete().eq("org", org).eq("mode", mode),
+  ]
+  if (targetAlertIds.length > 0) {
+    parentDeletes.push(client.from("alert_events").delete().eq("org", org).in("alert_id", targetAlertIds))
+  }
+  const parentResults = await Promise.all(parentDeletes)
+  for (const r of parentResults) {
+    if (r.error) throw r.error
+  }
+
+  const [incDel, alertDel] = await Promise.all([
+    client.from("incidents").delete().eq("org", org).eq("mode", mode),
+    client.from("alerts").delete().eq("org", org).eq("mode", mode),
+  ])
+  if (incDel.error) throw incDel.error
+  if (alertDel.error) throw alertDel.error
+
+  if (mode === "live") {
+    const [delLiveEvt, delLiveResp, delSrc] = await Promise.all([
+      client.from("log_events").delete().eq("org", org).in("source_kind", ["github", "upload"]),
+      client.from("log_events").delete().eq("org", org).in("batch", ["live_response", "live_followup"]),
+      client.from("ingest_sources").delete().eq("org", org),
+    ])
+    if (delLiveEvt.error) throw delLiveEvt.error
+    if (delLiveResp.error) throw delLiveResp.error
+    if (delSrc.error) throw delSrc.error
+
+    return { initialCount: 0, followUpTemplateCount: 0 }
+  }
+
+  const [delResp, delActiveFollowUp] = await Promise.all([
+    client
+      .from("log_events")
+      .delete()
+      .eq("org", org)
+      .eq("source_kind", "synthetic")
+      .eq("batch", "response"),
+    client
+      .from("log_events")
+      .delete()
+      .eq("org", org)
+      .eq("source_kind", "synthetic")
+      .eq("is_active", true)
+      .in("batch", ["followup_clean", "followup_persistent"]),
+  ])
+  if (delResp.error) throw delResp.error
+  if (delActiveFollowUp.error) throw delActiveFollowUp.error
 
   // Re-ensure initial & inactive template rows exist for this org
   await upsertLogEvents(client, org, SEED_EVENTS, "initial", true)

@@ -7,9 +7,11 @@ import { correlateAlerts, SEVERITY_RANK } from "./correlation"
 import { addSeconds, BASELINES, buildFollowUpBatch, buildRevocationEvent, SEED_EVENTS, SOAR_IP } from "./data"
 import { getDemoSessionHeaders } from "./demo-session"
 import { runDetection } from "./detection"
+import { buildFollowUpGitHubBatch } from "./ingest/followup"
 import { recommendAction } from "./report"
 import type {
   Alert,
+  AppMode,
   AuditEntry,
   Containment,
   FollowUpScenario,
@@ -40,10 +42,14 @@ export function shouldFallbackToLocal(err: unknown): boolean {
 }
 
 interface BaseState {
+  appMode: AppMode
+  maskPii: boolean
+  maskPiiByMode: Record<AppMode, boolean>
   streamedCount: number
   streaming: boolean
   speed: 1 | 3
   extraEvents: LogEvent[]
+  liveLocalEvents: LogEvent[]
   containments: Containment[]
   incidentStatus: Record<string, IncidentStatus>
   revocationEvents: Record<string, string[]>
@@ -74,7 +80,23 @@ interface RemotePayload {
   audit: AuditEntry[]
 }
 
+interface IncidentDetailCache {
+  incident: Incident
+  alerts: Alert[]
+  findings?: unknown[]
+  events: LogEvent[]
+  actions: ResponseAction[]
+  audit?: AuditEntry[]
+  verificationRuns?: VerifyResult[]
+}
+
+type ScanCounts = { events: number; alerts: number }
+
 interface Actions {
+  setAppMode: (mode: AppMode) => void
+  setMaskPii: (mask: boolean) => void
+  addLiveLocalEvents: (events: LogEvent[]) => void
+  detectLive: () => Promise<ScanCounts | null>
   startStream: () => void
   pauseStream: () => void
   setSpeed: (speed: 1 | 3) => void
@@ -100,6 +122,8 @@ export type DemoState = BaseState &
   Actions & {
     hydrated: boolean
     backendMode: BackendMode
+    lastBackendMode: BackendMode
+    syncingRemote: boolean
     remoteSeedEvents: LogEvent[]
     busyActionId: string | null
     busyIncidentId: string | null
@@ -111,10 +135,14 @@ const EXECUTION_DELAY_MS = 1200
 
 function initialBase(): BaseState {
   return {
+    appMode: "demo",
+    maskPii: false,
+    maskPiiByMode: { demo: false, live: true },
     streamedCount: 0,
     streaming: false,
     speed: 1,
     extraEvents: [],
+    liveLocalEvents: [],
     containments: [],
     incidentStatus: {},
     revocationEvents: {},
@@ -156,11 +184,24 @@ function computeEventSeverity(alerts: Alert[]): Record<string, Severity> {
 
 function derive(input: BaseState): BaseState & DerivedState {
   const base: BaseState = { ...input, incidentStatus: { ...input.incidentStatus } }
-  const events = [...SEED_EVENTS.slice(0, base.streamedCount), ...base.extraEvents]
+  const events =
+    base.appMode === "live"
+      ? [
+          ...base.liveLocalEvents,
+          ...base.extraEvents.filter((e) => e.sourceKind === "github" || e.sourceKind === "upload"),
+        ]
+      : [
+          ...SEED_EVENTS.slice(0, base.streamedCount),
+          ...base.extraEvents.filter((e) => !e.sourceKind || e.sourceKind === "synthetic"),
+        ]
   const eventById = Object.fromEntries(events.map((e) => [e.id, e]))
   const alerts = runDetection(events, BASELINES, base.containments)
   const alertById = Object.fromEntries(alerts.map((a) => [a.id, a]))
-  const correlated = correlateAlerts(alerts, events)
+  const correlatedRaw = correlateAlerts(alerts, events)
+  const correlated =
+    base.appMode === "live"
+      ? correlatedRaw.map((inc) => ({ ...inc, id: inc.id.startsWith("LIVE-") ? inc.id : `LIVE-${inc.id}` }))
+      : correlatedRaw
 
   const newActions: ResponseAction[] = []
   const newAudit: AuditEntry[] = []
@@ -231,10 +272,14 @@ function derive(input: BaseState): BaseState & DerivedState {
 
 function pickBase(s: DemoState): BaseState {
   return {
+    appMode: s.appMode,
+    maskPii: s.maskPii,
+    maskPiiByMode: s.maskPiiByMode,
     streamedCount: s.streamedCount,
     streaming: s.streaming,
     speed: s.speed,
     extraEvents: s.extraEvents,
+    liveLocalEvents: s.liveLocalEvents,
     containments: s.containments,
     incidentStatus: s.incidentStatus,
     revocationEvents: s.revocationEvents,
@@ -270,33 +315,190 @@ async function postJson<T>(url: string, body?: unknown): Promise<T> {
   return data as T
 }
 
-async function revalidateRemote() {
+async function revalidateRemote(mode: AppMode) {
+  const q = `mode=${mode}`
   await Promise.all([
-    mutate("/api/stats"),
-    mutate("/api/events?limit=1000"),
-    mutate("/api/incidents"),
-    mutate("/api/audit"),
+    mutate(`/api/stats?${q}`),
+    mutate(`/api/events?limit=1000&${q}`),
+    mutate(`/api/incidents?${q}`),
+    mutate(`/api/audit?${q}`),
+    mutate("/api/ingest/sources"),
   ])
 }
 
 let detectInFlight = false
-async function syncRemoteDetection(uptoTs?: string): Promise<{ ok: boolean; err?: unknown }> {
-  if (detectInFlight) return { ok: true }
-  detectInFlight = true
-  try {
-    await postJson("/api/detect", uptoTs ? { uptoTs } : {})
-    await postJson("/api/correlate", uptoTs ? { uptoTs } : {})
-    await revalidateRemote()
+let pendingRemoteSync: { uptoTs?: string; mode: AppMode } | null = null
+async function syncRemoteDetection(
+  uptoTs?: string,
+  mode: AppMode = "demo",
+  onSyncChange?: (syncing: boolean) => void,
+): Promise<{ ok: boolean; err?: unknown; counts?: ScanCounts }> {
+  if (detectInFlight) {
+    // Coalesce so a final full ingestAll() is never dropped behind an earlier partial tick
+    pendingRemoteSync = { uptoTs, mode }
     return { ok: true }
+  }
+  detectInFlight = true
+  onSyncChange?.(true)
+  try {
+    let next: { uptoTs?: string; mode: AppMode } | null = { uptoTs, mode }
+    let counts: ScanCounts | undefined
+    while (next) {
+      const current = next
+      pendingRemoteSync = null
+      const result = await postJson<{ totalEvents: number; alerts: Alert[] }>(
+        `/api/detect?mode=${current.mode}`,
+        current.uptoTs ? { uptoTs: current.uptoTs, mode: current.mode } : { mode: current.mode },
+      )
+      if (current.mode === "live" && Number.isInteger(result.totalEvents) && Array.isArray(result.alerts)) {
+        counts = { events: result.totalEvents, alerts: result.alerts.length }
+      }
+      await postJson(`/api/correlate?mode=${current.mode}`, current.uptoTs ? { uptoTs: current.uptoTs, mode: current.mode } : { mode: current.mode })
+      await revalidateRemote(current.mode)
+      next = pendingRemoteSync
+    }
+    return { ok: true, counts }
   } catch (err) {
+    pendingRemoteSync = null
     return { ok: false, err }
   } finally {
     detectInFlight = false
+    onSyncChange?.(false)
   }
+}
+
+function upsertById<T extends { id: string }>(items: T[], item: T): T[] {
+  const idx = items.findIndex((x) => x.id === item.id)
+  if (idx === -1) return [...items, item]
+  const next = items.slice()
+  next[idx] = item
+  return next
+}
+
+function mergeById<T extends { id: string }>(items: T[], incoming: T[]): T[] {
+  let next = items
+  for (const item of incoming) {
+    next = upsertById(next, item)
+  }
+  return next
+}
+
+function sortByTimestamp(events: LogEvent[]): LogEvent[] {
+  return [...events].sort((a, b) => a.timestamp.localeCompare(b.timestamp) || a.id.localeCompare(b.id))
 }
 
 function isInitialSeedId(id: string): boolean {
   return /^EVT-\d{4}$/.test(id)
+}
+
+/**
+ * Determines whether PII must be masked for a given entity.
+ * Live entities are ALWAYS masked during hydration or when workspace mode is not "live",
+ * preventing accidental exposure on refresh or direct navigation.
+ */
+export function resolveEffectiveMaskPii(
+  state: {
+    appMode: AppMode
+    maskPii: boolean
+    hydrated: boolean
+    maskPiiByMode?: Record<AppMode, boolean>
+  },
+  isLiveEntity: boolean,
+): boolean {
+  if (!isLiveEntity) return state.maskPii
+  if (!state.hydrated || state.appMode !== "live") return true
+  return state.maskPiiByMode?.live ?? state.maskPii
+}
+
+function normalizeAppMode(value: unknown): AppMode {
+  return value === "live" ? "live" : "demo"
+}
+
+function normalizeMaskPiiByMode(
+  persisted: Partial<BaseState> | undefined,
+  appMode: AppMode,
+): Record<AppMode, boolean> {
+  const raw = persisted?.maskPiiByMode
+  const demo =
+    typeof raw?.demo === "boolean"
+      ? raw.demo
+      : persisted?.appMode === "demo" && typeof persisted.maskPii === "boolean"
+        ? persisted.maskPii
+        : false
+  const live =
+    typeof raw?.live === "boolean"
+      ? raw.live
+      : appMode === "live" && typeof persisted?.maskPii === "boolean"
+        ? persisted.maskPii
+        : true
+  return { demo, live }
+}
+
+let allowPersistWrite = false
+
+function createHydrationSafeSessionStorage() {
+  return createJSONStorage(() => ({
+    getItem(name: string): string | null {
+      if (typeof window === "undefined") return null
+      try {
+        return window.sessionStorage.getItem(name)
+      } catch {
+        return null
+      }
+    },
+    setItem(name: string, value: string): void {
+      if (!allowPersistWrite || typeof window === "undefined") return
+      try {
+        window.sessionStorage.setItem(name, value)
+      } catch {
+        // Storage unavailable; keep operating in memory
+      }
+    },
+    removeItem(name: string): void {
+      if (typeof window === "undefined") return
+      try {
+        window.sessionStorage.removeItem(name)
+      } catch {
+        // Ignore storage errors
+      }
+    },
+  }))
+}
+
+export function mergePersistedDemoState(persisted: unknown, current: DemoState): DemoState {
+  const persistedRaw = persisted as (Partial<BaseState> & { lastBackendMode?: BackendMode }) | undefined
+  const { lastBackendMode, ...persistedBase } = persistedRaw ?? {}
+  const appMode = normalizeAppMode(persistedBase.appMode)
+  const maskPiiByMode = normalizeMaskPiiByMode(persistedBase, appMode)
+  const maskPii = maskPiiByMode[appMode]
+  const normalizedBase: Partial<BaseState> = {
+    ...persistedBase,
+    appMode,
+    maskPiiByMode,
+    maskPii,
+  }
+  if (lastBackendMode === "supabase") {
+    // Do not run local derive() over a Supabase session (avoids phantom ACT-001 IDs before BackendSync responds)
+    return {
+      ...current,
+      ...initialBase(),
+      ...normalizedBase,
+      lastBackendMode,
+      events: [],
+      eventById: {},
+      alerts: [],
+      alertById: {},
+      incidents: [],
+      actions: [],
+      audit: [],
+      eventSeverity: {},
+    }
+  }
+  return {
+    ...current,
+    ...derive({ ...initialBase(), ...normalizedBase }),
+    lastBackendMode: lastBackendMode ?? current.lastBackendMode,
+  }
 }
 
 export const useDemo = create<DemoState>()(
@@ -311,6 +513,8 @@ export const useDemo = create<DemoState>()(
         const wasSupabase = get().backendMode === "supabase"
         set({
           backendMode: "local",
+          lastBackendMode: "local",
+          syncingRemote: false,
           fallbackNotice: opts.notify !== false && wasSupabase ? "Switched to Local mode" : get().fallbackNotice,
         })
         action?.()
@@ -326,8 +530,16 @@ export const useDemo = create<DemoState>()(
           const run = base.containments.length + 1
           const scope = action.steps.includes("disable_account")
             ? "account_disabled+password_reset"
-            : "all_sessions+ip_block"
-          const revocation = buildRevocationEvent(`EVT-SR${run}`, incident.user, containedAt, scope)
+            : action.steps.includes("rotate_credential")
+              ? "github_access_revoked+credential_rotated"
+              : "all_sessions+ip_block"
+          const isLive = base.appMode === "live" || incident.id.startsWith("LIVE-")
+          const revPrefix = isLive ? "LIVE-SR" : "EVT-SR"
+          const isGitHubInc = state.events.some((e) => incident.eventIds.includes(e.id) && e.source === "github")
+          const revocation = {
+            ...buildRevocationEvent(`${revPrefix}${run}`, incident.user, containedAt, scope),
+            sourceKind: isLive ? ((isGitHubInc ? "github" : "upload") as "github" | "upload") : ("synthetic" as const),
+          }
           const baseline = BASELINES[incident.user]
           const containment: Containment = {
             incidentId: incident.id,
@@ -369,8 +581,10 @@ export const useDemo = create<DemoState>()(
         update((base, state) => {
           const action = base.actions.find((a) => a.id === actionId)
           if (!action || (action.status !== "Pending" && action.status !== "Approved")) return base
-          const flushed = { ...base, streamedCount: SEED_EVENTS.length, streaming: false }
-          const decidedAt = advanceClock(flushed, [...SEED_EVENTS, ...state.extraEvents], 60)
+          const flushed =
+            base.appMode === "demo" ? { ...base, streamedCount: SEED_EVENTS.length, streaming: false } : { ...base, streaming: false }
+          const sourcePool = base.appMode === "demo" ? SEED_EVENTS : base.liveLocalEvents
+          const decidedAt = advanceClock(flushed, [...sourcePool, ...state.extraEvents], 60)
           let next: BaseState = {
             ...flushed,
             clock: decidedAt,
@@ -462,12 +676,30 @@ export const useDemo = create<DemoState>()(
           if (base.incidentStatus[incidentId] !== "Contained") return base
           const run = base.followUpRuns + 1
           const start = advanceClock(base, state.events, 60)
-          const batch = buildFollowUpBatch(base.scenario, run, start)
+          const inc = state.incidents.find((i) => i.id === incidentId)
+          const isLive = base.appMode === "live" || incidentId.startsWith("LIVE-")
+          const isGitHubInc = Boolean(inc && state.events.some((e) => inc.eventIds.includes(e.id) && e.source === "github"))
+          const batch = isLive
+            ? isGitHubInc
+              ? buildFollowUpGitHubBatch(
+                  base.scenario,
+                  run,
+                  start,
+                  inc?.user ?? "unknown",
+                  state.events.find((e) => e.source === "github")?.resource?.split(":")[0] ?? "owner/sandbox",
+                )
+              : buildFollowUpBatch(base.scenario, run, start).map((e, idx) => ({
+                  ...e,
+                  id: `LIVE-F${run}${String(idx + 1).padStart(2, "0")}`,
+                  user: inc?.user ?? e.user,
+                  sourceKind: "upload" as const,
+                }))
+            : buildFollowUpBatch(base.scenario, run, start)
           const withBatch: BaseState = { ...base, followUpRuns: run, extraEvents: [...base.extraEvents, ...batch] }
           const probe = derive(withBatch)
           const batchIds = new Set(batch.map((e) => e.id))
           const offending = probe.alerts
-            .filter((a) => a.ruleId === "R6")
+            .filter((a) => a.ruleId === "R6" || a.ruleId === "G6")
             .flatMap((a) => a.eventIds)
             .filter((id) => batchIds.has(id))
           const at = batch[batch.length - 1].timestamp
@@ -534,39 +766,137 @@ export const useDemo = create<DemoState>()(
         ...derive(initialBase()),
         hydrated: false,
         backendMode: "checking",
+        lastBackendMode: "checking",
+        syncingRemote: false,
         remoteSeedEvents: [],
         busyActionId: null,
         busyIncidentId: null,
         fallbackNotice: null,
         actionError: null,
 
-        setBackendMode: (mode, opts) => {
-          const prev = get().backendMode
+        setAppMode: (mode) => {
+          const state = get()
+          if (state.appMode === mode) return
+          const nextMaskByMode: Record<AppMode, boolean> = {
+            ...state.maskPiiByMode,
+            [state.appMode]: state.maskPii,
+          }
+          const nextMask = nextMaskByMode[mode]
+          allowPersistWrite = true
+          if (state.backendMode !== "supabase") {
+            update((b) => ({
+              ...b,
+              appMode: mode,
+              maskPiiByMode: nextMaskByMode,
+              maskPii: nextMask,
+              streaming: false,
+            }))
+            set({ actionError: null, selectedEventId: null })
+            return
+          }
           set({
+            appMode: mode,
+            maskPiiByMode: nextMaskByMode,
+            maskPii: nextMask,
+            streaming: false,
+            selectedEventId: null,
+            actionError: null,
+            remoteSeedEvents: [],
+            events: [],
+            eventById: {},
+            alerts: [],
+            alertById: {},
+            incidents: [],
+            actions: [],
+            audit: [],
+            eventSeverity: {},
+          })
+          void revalidateRemote(mode)
+        },
+
+        setMaskPii: (mask) => {
+          allowPersistWrite = true
+          set((s) => ({
+            maskPii: mask,
+            maskPiiByMode: { ...s.maskPiiByMode, [s.appMode]: mask },
+          }))
+        },
+
+        addLiveLocalEvents: (incoming) => {
+          allowPersistWrite = true
+          update((b) => {
+            const seen = new Set(b.liveLocalEvents.map((e) => e.id))
+            const next = [...b.liveLocalEvents]
+            for (const ev of incoming) {
+              if (!seen.has(ev.id)) {
+                seen.add(ev.id)
+                next.push(ev)
+              }
+            }
+            const nextMaskByMode: Record<AppMode, boolean> = {
+              ...b.maskPiiByMode,
+              [b.appMode]: b.maskPii,
+            }
+            const nextMask = b.appMode === "live" ? b.maskPii : nextMaskByMode.live
+            return { ...b, appMode: "live", maskPiiByMode: nextMaskByMode, maskPii: nextMask, liveLocalEvents: next }
+          })
+        },
+
+        detectLive: async () => {
+          const state = get()
+          if (state.backendMode !== "supabase") {
+            update((b) => ({ ...b, appMode: "live" }))
+            return { events: get().events.length, alerts: get().alerts.length }
+          }
+          const res = await syncRemoteDetection(undefined, "live", (syncingRemote) => set({ syncingRemote }))
+          if (!res.ok && shouldFallbackToLocal(res.err)) {
+            fallbackToLocal(() => update((b) => ({ ...b, appMode: "live" })))
+          }
+          return res.ok && res.counts ? res.counts : null
+        },
+
+        setBackendMode: (mode, opts) => {
+          const state = get()
+          const prev = state.backendMode
+          const patch: Partial<DemoState> = {
             backendMode: mode,
             fallbackNotice:
               mode === "local" && prev === "supabase" && opts?.notify !== false
                 ? "Switched to Local mode"
-                : get().fallbackNotice,
-          })
+                : state.fallbackNotice,
+          }
+          if (mode === "supabase") {
+            patch.lastBackendMode = "supabase"
+          } else if (mode === "local") {
+            patch.lastBackendMode = "local"
+            patch.syncingRemote = false
+            // If merge() deferred local derivation awaiting Supabase and Supabase is unreachable, derive locally now
+            if (state.streamedCount > 0 && state.events.length === 0) {
+              set({ ...derive(pickBase(state)), ...patch })
+              return
+            }
+          }
+          set(patch)
         },
 
         dismissFallbackNotice: () => set({ fallbackNotice: null }),
         clearActionError: () => set({ actionError: null }),
 
         syncFromRemote: ({ events, alerts, incidents, actions, audit }) => {
-          const seedEvents = events.filter((e) => isInitialSeedId(e.id))
-          const extra = events.filter((e) => !isInitialSeedId(e.id))
           const state = get()
+          const isLive = state.appMode === "live"
+          const seedEvents = isLive ? [] : events.filter((e) => isInitialSeedId(e.id))
+          const extra = isLive ? events : events.filter((e) => !isInitialSeedId(e.id))
           const targetTotal = seedEvents.length || SEED_EVENTS.length
           const hasDerivedState = alerts.length > 0 || incidents.length > 0 || extra.length > 0
-          const streamedCount =
-            state.streaming || state.streamedCount > 0
+          const streamedCount = isLive
+            ? 0
+            : state.streaming || state.streamedCount > 0
               ? Math.min(state.streamedCount, targetTotal)
               : hasDerivedState
                 ? targetTotal
                 : 0
-          const visibleEvents = [...seedEvents.slice(0, streamedCount), ...extra]
+          const visibleEvents = isLive ? events : [...seedEvents.slice(0, streamedCount), ...extra]
 
           const incidentStatus: Record<string, IncidentStatus> = {}
           const containments: Containment[] = []
@@ -591,6 +921,7 @@ export const useDemo = create<DemoState>()(
           }
 
           set({
+            lastBackendMode: "supabase",
             remoteSeedEvents: seedEvents,
             streamedCount,
             extraEvents: extra,
@@ -628,7 +959,7 @@ export const useDemo = create<DemoState>()(
           set({ streaming: false })
           if (state.backendMode === "supabase" && state.streamedCount > 0) {
             const last = state.remoteSeedEvents[state.streamedCount - 1]
-            void syncRemoteDetection(last?.timestamp).then((res) => {
+            void syncRemoteDetection(last?.timestamp, state.appMode, (syncingRemote) => set({ syncingRemote })).then((res) => {
               if (!res.ok && shouldFallbackToLocal(res.err)) fallbackToLocal()
             })
           }
@@ -638,6 +969,10 @@ export const useDemo = create<DemoState>()(
 
         ingestAll: () => {
           const state = get()
+          if (state.appMode === "live") {
+            void state.detectLive()
+            return
+          }
           if (state.backendMode !== "supabase") {
             update((b) => ({ ...b, streamedCount: SEED_EVENTS.length, streaming: false }))
             return
@@ -647,10 +982,12 @@ export const useDemo = create<DemoState>()(
           set({
             streamedCount: seedEvents.length,
             streaming: false,
+            syncingRemote: true,
+            lastBackendMode: "supabase",
             events: visible,
             eventById: Object.fromEntries(visible.map((e) => [e.id, e])),
           })
-          void syncRemoteDetection().then((res) => {
+          void syncRemoteDetection(undefined, "demo", (syncingRemote) => set({ syncingRemote })).then((res) => {
             if (!res.ok && shouldFallbackToLocal(res.err)) {
               fallbackToLocal(() => update((b) => ({ ...b, streamedCount: SEED_EVENTS.length, streaming: false })))
             }
@@ -659,6 +996,7 @@ export const useDemo = create<DemoState>()(
 
         tick: () => {
           const state = get()
+          if (state.appMode === "live") return
           if (state.backendMode !== "supabase") {
             update((b) => {
               const streamedCount = Math.min(SEED_EVENTS.length, b.streamedCount + 1)
@@ -678,7 +1016,7 @@ export const useDemo = create<DemoState>()(
           })
           if (nextCount === seedEvents.length || nextCount % 6 === 0) {
             const uptoTs = nextCount === seedEvents.length ? undefined : seedEvents[nextCount - 1]?.timestamp
-            void syncRemoteDetection(uptoTs).then((res) => {
+            void syncRemoteDetection(uptoTs, "demo", (syncingRemote) => set({ syncingRemote })).then((res) => {
               if (!res.ok && shouldFallbackToLocal(res.err)) {
                 fallbackToLocal(() => update((b) => ({ ...b, streamedCount: nextCount, streaming: stillStreaming })))
               }
@@ -693,25 +1031,88 @@ export const useDemo = create<DemoState>()(
             approveLocal(actionId)
             return
           }
+          const prevActions = state.actions
+          const fallbackIncidentId = prevActions.find((a) => a.id === actionId)?.incidentId ?? ""
           set({
             busyActionId: actionId,
             actionError: null,
             streaming: false,
-            actions: state.actions.map((a) =>
+            actions: prevActions.map((a) =>
               a.id === actionId ? { ...a, status: "Approved", decidedBy: ANALYST } : a,
             ),
           })
-          void postJson(`/api/actions/${actionId}/approve`, { decidedBy: ANALYST })
-            .then(async () => {
-              await revalidateRemote()
-              await mutate(`/api/incidents/${state.actions.find((a) => a.id === actionId)?.incidentId ?? ""}`)
+          void postJson<{ action?: ResponseAction; incident?: Incident; revocationEvent?: LogEvent }>(
+            `/api/actions/${actionId}/approve`,
+            { decidedBy: ANALYST },
+          )
+            .then(async (res) => {
+              const targetIncidentId = res?.incident?.id ?? fallbackIncidentId
+              if (res?.action || res?.incident || res?.revocationEvent) {
+                set((curr) => {
+                  const nextActions = res.action ? upsertById(curr.actions, res.action) : curr.actions
+                  const nextIncidents = res.incident ? upsertById(curr.incidents, res.incident) : curr.incidents
+                  const nextStatus = res.incident
+                    ? { ...curr.incidentStatus, [res.incident.id]: res.incident.status }
+                    : curr.incidentStatus
+                  const nextExtra = res.revocationEvent
+                    ? upsertById(curr.extraEvents, res.revocationEvent)
+                    : curr.extraEvents
+                  const nextEvents = res.revocationEvent
+                    ? sortByTimestamp(upsertById(curr.events, res.revocationEvent))
+                    : curr.events
+                  const nextRev =
+                    res.revocationEvent && res.incident
+                      ? {
+                          ...curr.revocationEvents,
+                          [res.incident.id]: [
+                            ...new Set([...(curr.revocationEvents[res.incident.id] ?? []), res.revocationEvent.id]),
+                          ],
+                        }
+                      : curr.revocationEvents
+                  return {
+                    actions: nextActions,
+                    incidents: nextIncidents,
+                    incidentStatus: nextStatus,
+                    extraEvents: nextExtra,
+                    events: nextEvents,
+                    eventById: res.revocationEvent
+                      ? { ...curr.eventById, [res.revocationEvent.id]: res.revocationEvent }
+                      : curr.eventById,
+                    revocationEvents: nextRev,
+                  }
+                })
+                if (targetIncidentId) {
+                  void mutate(
+                    `/api/incidents/${targetIncidentId}`,
+                    (current: IncidentDetailCache | null | undefined) => {
+                      if (!current) return current
+                      return {
+                        ...current,
+                        incident: res.incident ?? current.incident,
+                        actions: res.action ? upsertById(current.actions, res.action) : current.actions,
+                        events: res.revocationEvent
+                          ? sortByTimestamp(upsertById(current.events, res.revocationEvent))
+                          : current.events,
+                      }
+                    },
+                    { revalidate: true },
+                  )
+                }
+              } else if (targetIncidentId) {
+                void mutate(`/api/incidents/${targetIncidentId}`)
+              }
+              await revalidateRemote(state.appMode)
             })
             .catch((err) => {
               if (shouldFallbackToLocal(err)) {
                 fallbackToLocal(() => approveLocal(actionId))
               } else {
-                set({ actionError: err instanceof Error ? err.message : "Failed to approve action" })
-                void revalidateRemote()
+                set({
+                  actions: prevActions,
+                  actionError: err instanceof Error ? err.message : "Failed to approve action",
+                })
+                if (fallbackIncidentId) void mutate(`/api/incidents/${fallbackIncidentId}`)
+                void revalidateRemote(state.appMode)
               }
             })
             .finally(() => set({ busyActionId: null }))
@@ -724,18 +1125,48 @@ export const useDemo = create<DemoState>()(
             rejectLocal(actionId)
             return
           }
+          const fallbackIncidentId = state.actions.find((a) => a.id === actionId)?.incidentId ?? ""
           set({ busyActionId: actionId, actionError: null })
-          void postJson(`/api/actions/${actionId}/reject`, { decidedBy: ANALYST })
-            .then(async () => {
-              await revalidateRemote()
-              await mutate(`/api/incidents/${state.actions.find((a) => a.id === actionId)?.incidentId ?? ""}`)
+          void postJson<{ action?: ResponseAction; incident?: Incident }>(
+            `/api/actions/${actionId}/reject`,
+            { decidedBy: ANALYST },
+          )
+            .then(async (res) => {
+              const targetIncidentId = res?.incident?.id ?? fallbackIncidentId
+              if (res?.action || res?.incident) {
+                set((curr) => ({
+                  actions: res.action ? upsertById(curr.actions, res.action) : curr.actions,
+                  incidents: res.incident ? upsertById(curr.incidents, res.incident) : curr.incidents,
+                  incidentStatus: res.incident
+                    ? { ...curr.incidentStatus, [res.incident.id]: res.incident.status }
+                    : curr.incidentStatus,
+                }))
+                if (targetIncidentId) {
+                  void mutate(
+                    `/api/incidents/${targetIncidentId}`,
+                    (current: IncidentDetailCache | null | undefined) => {
+                      if (!current) return current
+                      return {
+                        ...current,
+                        incident: res.incident ?? current.incident,
+                        actions: res.action ? upsertById(current.actions, res.action) : current.actions,
+                      }
+                    },
+                    { revalidate: true },
+                  )
+                }
+              } else if (targetIncidentId) {
+                void mutate(`/api/incidents/${targetIncidentId}`)
+              }
+              await revalidateRemote(state.appMode)
             })
             .catch((err) => {
               if (shouldFallbackToLocal(err)) {
                 fallbackToLocal(() => rejectLocal(actionId))
               } else {
                 set({ actionError: err instanceof Error ? err.message : "Failed to reject action" })
-                void revalidateRemote()
+                if (fallbackIncidentId) void mutate(`/api/incidents/${fallbackIncidentId}`)
+                void revalidateRemote(state.appMode)
               }
             })
             .finally(() => set({ busyActionId: null }))
@@ -749,16 +1180,42 @@ export const useDemo = create<DemoState>()(
             return
           }
           set({ busyIncidentId: incidentId, actionError: null })
-          void postJson(`/api/incidents/${incidentId}/propose`, { actor: ANALYST })
-            .then(async () => {
-              await revalidateRemote()
-              await mutate(`/api/incidents/${incidentId}`)
+          void postJson<{ action?: ResponseAction; incident?: Incident }>(
+            `/api/incidents/${incidentId}/propose`,
+            { actor: ANALYST },
+          )
+            .then(async (res) => {
+              if (res?.action || res?.incident) {
+                set((curr) => ({
+                  actions: res.action ? upsertById(curr.actions, res.action) : curr.actions,
+                  incidents: res.incident ? upsertById(curr.incidents, res.incident) : curr.incidents,
+                  incidentStatus: res.incident
+                    ? { ...curr.incidentStatus, [res.incident.id]: res.incident.status }
+                    : curr.incidentStatus,
+                }))
+                void mutate(
+                  `/api/incidents/${incidentId}`,
+                  (current: IncidentDetailCache | null | undefined) => {
+                    if (!current) return current
+                    return {
+                      ...current,
+                      incident: res.incident ?? current.incident,
+                      actions: res.action ? upsertById(current.actions, res.action) : current.actions,
+                    }
+                  },
+                  { revalidate: true },
+                )
+              } else {
+                void mutate(`/api/incidents/${incidentId}`)
+              }
+              await revalidateRemote(state.appMode)
             })
             .catch((err) => {
               if (shouldFallbackToLocal(err)) {
                 fallbackToLocal(() => proposeLocal(incidentId))
               } else {
                 set({ actionError: err instanceof Error ? err.message : "Failed to propose action" })
+                void mutate(`/api/incidents/${incidentId}`)
               }
             })
             .finally(() => set({ busyIncidentId: null }))
@@ -774,19 +1231,83 @@ export const useDemo = create<DemoState>()(
             return
           }
           set({ busyIncidentId: incidentId, actionError: null })
-          void postJson<{ verificationRun: VerifyResult }>(`/api/incidents/${incidentId}/verify`, {
+          void postJson<{
+            verificationRun: VerifyResult
+            incident?: Incident
+            alerts?: Alert[]
+            newAction?: ResponseAction | null
+            events?: LogEvent[]
+          }>(`/api/incidents/${incidentId}/verify`, {
             scenario: state.scenario,
           })
             .then(async (res) => {
               if (res?.verificationRun) get().recordVerifyResult(res.verificationRun)
-              await revalidateRemote()
-              await mutate(`/api/incidents/${incidentId}`)
+              if (res?.incident || res?.alerts || res?.newAction || res?.events) {
+                set((curr) => {
+                  const nextIncidents = res.incident ? upsertById(curr.incidents, res.incident) : curr.incidents
+                  const nextStatus = res.incident
+                    ? { ...curr.incidentStatus, [res.incident.id]: res.incident.status }
+                    : curr.incidentStatus
+                  const nextAlerts = res.alerts?.length ? mergeById(curr.alerts, res.alerts) : curr.alerts
+                  const nextActions = res.newAction ? upsertById(curr.actions, res.newAction) : curr.actions
+                  const nextExtra = res.events?.length ? mergeById(curr.extraEvents, res.events) : curr.extraEvents
+                  const nextEvents = res.events?.length
+                    ? sortByTimestamp(mergeById(curr.events, res.events))
+                    : curr.events
+                  const nextEventById = res.events?.length
+                    ? { ...curr.eventById, ...Object.fromEntries(res.events.map((e) => [e.id, e])) }
+                    : curr.eventById
+                  return {
+                    incidents: nextIncidents,
+                    incidentStatus: nextStatus,
+                    alerts: nextAlerts,
+                    alertById: Object.fromEntries(nextAlerts.map((a) => [a.id, a])),
+                    actions: nextActions,
+                    extraEvents: nextExtra,
+                    events: nextEvents,
+                    eventById: nextEventById,
+                    eventSeverity: computeEventSeverity(nextAlerts),
+                  }
+                })
+                void mutate(
+                  `/api/incidents/${incidentId}`,
+                  (current: IncidentDetailCache | null | undefined) => {
+                    if (!current) return current
+                    const nextActions = res.newAction ? upsertById(current.actions, res.newAction) : current.actions
+                    const nextAlerts = res.alerts?.length ? mergeById(current.alerts, res.alerts) : current.alerts
+                    const nextEvents = res.events?.length
+                      ? sortByTimestamp(mergeById(current.events, res.events))
+                      : current.events
+                    const nextRuns = current.verificationRuns
+                      ? [
+                          ...current.verificationRuns.filter(
+                            (v) => v.at !== res.verificationRun.at || v.incidentId !== res.verificationRun.incidentId,
+                          ),
+                          res.verificationRun,
+                        ]
+                      : [res.verificationRun]
+                    return {
+                      ...current,
+                      incident: res.incident ?? current.incident,
+                      alerts: nextAlerts,
+                      actions: nextActions,
+                      events: nextEvents,
+                      verificationRuns: nextRuns,
+                    }
+                  },
+                  { revalidate: true },
+                )
+              } else {
+                void mutate(`/api/incidents/${incidentId}`)
+              }
+              await revalidateRemote(state.appMode)
             })
             .catch((err) => {
               if (shouldFallbackToLocal(err)) {
                 fallbackToLocal(() => simulateFollowUpLocal(incidentId))
               } else {
                 set({ actionError: err instanceof Error ? err.message : "Verification failed" })
+                void mutate(`/api/incidents/${incidentId}`)
               }
             })
             .finally(() => set({ busyIncidentId: null }))
@@ -797,6 +1318,16 @@ export const useDemo = create<DemoState>()(
         reset: () => {
           const state = get()
           if (state.backendMode !== "supabase") {
+            if (state.appMode === "live") {
+              update((b) => ({
+                ...b,
+                liveLocalEvents: [],
+                extraEvents: b.extraEvents.filter((e) => !e.sourceKind || e.sourceKind === "synthetic"),
+                verifyResults: b.verifyResults.filter((v) => !v.incidentId.startsWith("LIVE-")),
+                actionError: null,
+              }))
+              return
+            }
             set({ ...derive(initialBase()), hydrated: true, actionError: null })
             return
           }
@@ -805,6 +1336,7 @@ export const useDemo = create<DemoState>()(
             streaming: false,
             verifyResults: [],
             extraEvents: [],
+            liveLocalEvents: [],
             containments: [],
             incidentStatus: {},
             revocationEvents: {},
@@ -818,11 +1350,24 @@ export const useDemo = create<DemoState>()(
             eventSeverity: {},
             actionError: null,
           })
-          void postJson("/api/demo/reset")
-            .then(() => revalidateRemote())
+          void postJson(`/api/demo/reset?mode=${state.appMode}`, { mode: state.appMode })
+            .then(() => revalidateRemote(state.appMode))
             .catch((err) => {
               if (shouldFallbackToLocal(err)) {
-                fallbackToLocal(() => set({ ...derive(initialBase()), hydrated: true }))
+                fallbackToLocal(() => {
+                  const base = initialBase()
+                  const preservedMode = state.appMode
+                  const preservedMaskByMode = state.maskPiiByMode
+                  set({
+                    ...derive({
+                      ...base,
+                      appMode: preservedMode,
+                      maskPiiByMode: preservedMaskByMode,
+                      maskPii: preservedMaskByMode[preservedMode],
+                    }),
+                    hydrated: true,
+                  })
+                })
               } else {
                 set({ actionError: err instanceof Error ? err.message : "Reset failed" })
               }
@@ -840,17 +1385,17 @@ export const useDemo = create<DemoState>()(
     {
       name: "triageiq-demo",
       version: 2,
-      storage: createJSONStorage(() => sessionStorage),
+      storage: createHydrationSafeSessionStorage(),
       skipHydration: true,
-      partialize: (s) => ({ ...pickBase(s), streaming: false, selectedEventId: null }),
-      merge: (persisted, current) => {
-        const persistedBase = persisted as Partial<BaseState> | undefined
-        return {
-          ...current,
-          ...derive({ ...initialBase(), ...persistedBase }),
-        }
-      },
+      partialize: (s) => ({
+        ...pickBase(s),
+        lastBackendMode: s.lastBackendMode,
+        streaming: false,
+        selectedEventId: null,
+      }),
+      merge: mergePersistedDemoState,
       onRehydrateStorage: () => (state) => {
+        allowPersistWrite = true
         useDemo.setState({ hydrated: true })
         state?.resumeApproved()
       },

@@ -153,3 +153,31 @@ If you remember three things about **TriageIQ**, make it these:
 - Verify Path 2: **`Clean`** → **`Simulate follow-up logs`** → `0` offending → **`Resolved`**
 - Terminal proof: `npm run typecheck && npm run lint && npm test` (`4` files, `15` tests, `1.10s`, mocked DB; live DB verified separately)
 - Plan B: If **`Local mode`** appears or `Reset` takes ~9s, narrate the circuit breaker / don't double-click!
+
+---
+
+## Optional Add-On Segments (After the Core 8-Minute Demo-Safe Script)
+
+> Use any subset below **only** when optional services are configured. **If the AI is unavailable:** say *"Our optional AI layer is intentionally offline in the demo-safe profile — watch it degrade silently to deterministic Template mode with zero broken workflow."*
+
+### Add-On A: AI Investigator & Citations (~60s)
+- **Click:** Open `/incidents/INC-0034` → click **Run AI investigation**.
+- **Point at:** Live SSE step feed, **`Gemini AI`** (or **`Template mode`** + fallback reason code badge when offline), clickable `EVT-*` evidence pills, and *"AI-generated, deterministic severity and confidence are unchanged"*.
+
+### Add-On B: Knowledge Used Drawer (~45s)
+- **Click:** Scroll to **Knowledge used** inside the AI Investigator card → click any playbook/ATT&CK card (`PB-001#...`, `ATT-T1110#...`) or **Similar past incidents** card; optionally visit **`/knowledge`**.
+- **Point at:** `Keyword-only retrieval` badge if embeddings fall back to BM25, plus official MITRE ATT&CK® link and stable `doc_id#section` citation.
+
+### Add-On C: Session Analyst Memory & Feedback (~45s)
+- **Click:** Below the AI report, toggle **Helpful** / **Not helpful**, choose **True positive**, type a short note, click **Save feedback** → click **Memory (N)** in the card header to open the drawer.
+- **Point at:** **`Used N analyst note(s)`** pill on re-run, 30-day session-only expiry, delete/clear controls, and guarantee that memory never alters severity, confidence, or allowed actions.
+
+### Add-On D: MCP Server in Claude Desktop (~45s)
+- **Show:** `mcp-server/README.md` stdio config snippet (placeholders only, no tokens).
+- **Point at:** 8 read-only tools + 1 `propose_response` tool (no approve/reject/execute/delete/reset tool exists), default username masking, and `actor="mcp-client"` audit log entries visible on **`/response`**.
+
+### Add-On E: Evaluation Harness Page (~45s)
+- **Click:** Open **`/evals`** in the sidebar.
+- **Point at:** Prominent **`FAKE MODE: harness check, not model or retrieval quality`** banner, `30` tuned vs `42` held-out injection cases (`35/42 = 83.33%` scanner, `100%` structural invariants), `42`-query retrieval ablation table, and Phase 4 personalization replay card.
+- **Automated verification note:** Backed by **50 Vitest tests**, **28 `agent-service` pytest tests** (27 offline + 1 live skipped), **6 `mcp-server` pytest tests**, **`npm run demo:smoke`**, and **12 Playwright E2E specs** authored under `e2e/` (install Playwright outside offline sandbox to run in Chromium).
+

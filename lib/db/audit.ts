@@ -1,9 +1,14 @@
 import type { TypedSupabaseClient } from "@/lib/supabase/server"
-import type { AuditEntry } from "@/lib/types"
+import type { AppMode, AuditEntry } from "@/lib/types"
 import type { Json } from "@/types/database"
 import { mapAuditRow } from "./mappers"
 
-export async function listAuditEntries(client: TypedSupabaseClient, org: string, limit = 200): Promise<AuditEntry[]> {
+export async function listAuditEntries(
+  client: TypedSupabaseClient,
+  org: string,
+  limit = 200,
+  mode?: AppMode,
+): Promise<AuditEntry[]> {
   const { data, error } = await client
     .from("audit_log")
     .select("*")
@@ -12,7 +17,12 @@ export async function listAuditEntries(client: TypedSupabaseClient, org: string,
     .order("id", { ascending: true })
     .limit(limit)
   if (error) throw error
-  return (data ?? []).map(mapAuditRow)
+  const rows = (data ?? []).filter((r) => {
+    if (!mode) return true
+    const isLive = Boolean(r.incident_id?.startsWith("LIVE-")) || r.action.startsWith("live_")
+    return mode === "live" ? isLive : !isLive
+  })
+  return rows.map(mapAuditRow)
 }
 
 export async function insertAuditEntry(

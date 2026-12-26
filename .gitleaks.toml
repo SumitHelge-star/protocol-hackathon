@@ -1,0 +1,14 @@
+title = "TriageIQ Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore intentional synthetic redaction fixtures and env placeholders"
+paths = [
+  '''\.env\.example$''',
+  '''tests/ingest-github\.test\.ts$''',
+  '''tests/fixtures/''',
+  '''agent-service/tests/test_guardrails_and_tools\.py$''',
+  '''docs/''',
+]

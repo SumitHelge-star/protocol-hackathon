@@ -1,0 +1,78 @@
+name: Live AI Investigator Evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "Evaluation suite to run"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - deterministic
+          - judge
+          - injection_heldout
+          - retrieval
+      limit:
+        description: "Maximum golden cases to evaluate (helps stay within Gemini free-tier RPD)"
+        required: true
+        default: "10"
+        type: string
+      model:
+        description: "Verified Gemini API model ID (required; see https://ai.google.dev/gemini-api/docs/models)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  live-evals:
+    name: Run Live Gemini Evals
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agent-service
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "agent-service/pyproject.toml"
+
+      - name: Install package and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Run live evaluation suite against Gemini
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ inputs.model }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "GEMINI_API_KEY repository secret is not set; skipping live evals."
+            exit 1
+          fi
+          if [ -z "$GEMINI_MODEL" ]; then
+            echo "model input (GEMINI_MODEL) is required."
+            exit 1
+          fi
+          python -m evals.run \
+            --suite "${{ inputs.suite }}" \
+            --mode live \
+            --model "${{ inputs.model }}" \
+            --limit "${{ inputs.limit }}" \
+            --out evals/results/live-latest.json \
+            --compare evals/baseline.json \
+            --thresholds evals/thresholds.yaml
+
+      - name: Upload live evaluation artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-evals-live
+          path: agent-service/evals/results/live-latest.json

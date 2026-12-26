@@ -2,7 +2,10 @@
   "name": "my-project",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "pnpm@12.3.4",
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -12,7 +15,13 @@
     "test": "vitest run",
     "seed": "tsx scripts/seed.ts",
     "reset-demo": "tsx scripts/seed.ts --reset",
-    "cleanup-sessions": "tsx scripts/cleanup-sessions.ts"
+    "cleanup-sessions": "tsx scripts/cleanup-sessions.ts",
+    "demo:smoke": "tsx scripts/demo-smoke.ts",
+    "warmup": "tsx scripts/warmup.ts",
+    "e2e": "playwright test",
+    "e2e:ui": "playwright test --ui",
+    "e2e:report": "playwright show-report",
+    "e2e:screenshots": "tsx e2e/generate-screenshots.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
@@ -34,7 +43,9 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^24",
     "@types/react": "^19",

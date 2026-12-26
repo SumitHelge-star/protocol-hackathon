@@ -1,3 +1,4 @@
+import { extractGitHubContext } from "./detection"
 import type { Alert, Incident, LogEvent, Severity } from "./types"
 
 export const SEVERITY_RANK: Record<Severity, number> = { Low: 1, Medium: 2, High: 3, Critical: 4 }
@@ -19,36 +20,77 @@ export function incidentConfidence(alerts: Alert[]): number {
   return Math.min(99, Math.round(weighted + (distinctRules >= 3 ? 10 : 0)))
 }
 
+function isGitHubAlert(alert: Alert): boolean {
+  return alert.ruleId.startsWith("G")
+}
+
 export function incidentTitle(alerts: Alert[]): string {
   const rules = new Set(alerts.map((a) => a.ruleId))
-  const user = alerts[0].user
+  const first = alerts[0]
+  const user = first.user
+  const repo = alerts.find((a) => Boolean(a.repo))?.repo
+
+  if (alerts.some(isGitHubAlert)) {
+    const target = repo || user
+    if (rules.has("G4")) return `Exposed Credential in Push: ${target}`
+    if (rules.has("G1") || rules.has("G3") || rules.has("G6")) return `Suspicious Repository Activity: ${target}`
+    if (rules.has("G2")) return `Branch/Tag Deletion Burst: ${target}`
+    return `Unusual Repository Push: ${target}`
+  }
+
   if (rules.has("R1") || rules.has("R3") || rules.has("R4") || rules.has("R6")) {
     return `Suspected Account Compromise: ${user}`
   }
-  if (rules.has("R5")) return `Password Spraying from ${alerts[0].ip}`
+  if (rules.has("R5")) return `Password Spraying from ${first.ip ?? user}`
   if (rules.has("R2")) return `Unusual Login Location: ${user}`
   return `Repeated Failed Logins: ${user}`
 }
 
 interface AlertGroup {
+  isGitHub: boolean
   alerts: Alert[]
   users: Set<string>
   ips: Set<string>
   devices: Set<string>
+  repos: Set<string>
+  actorRepos: Set<string>
   lastAt: number
 }
 
+function alertActorRepoKey(alert: Alert): string {
+  return `${alert.user}|${alert.repo ?? ""}`
+}
+
 function sharesEntity(group: AlertGroup, alert: Alert): boolean {
-  return group.users.has(alert.user) || group.ips.has(alert.ip) || group.devices.has(alert.device)
+  const gh = isGitHubAlert(alert)
+  if (group.isGitHub !== gh) return false
+  if (gh) {
+    return group.actorRepos.has(alertActorRepoKey(alert))
+  }
+  return (
+    group.users.has(alert.user) ||
+    (Boolean(alert.ip) && group.ips.has(alert.ip!)) ||
+    (Boolean(alert.device) && group.devices.has(alert.device!))
+  )
 }
 
 /**
- * Groups alerts that share a user, IP or device and fall within 60 minutes of
- * the group's most recent alert. Pure function; status is applied by the caller.
+ * Groups auth alerts that share a user, IP, or device (non-null) and GitHub alerts
+ * that share actor + repo within 60 minutes of the group's most recent alert.
  */
 export function correlateAlerts(alerts: Alert[], events: LogEvent[]): Incident[] {
+  const eventById = new Map(events.map((e) => [e.id, e]))
   const eventTime = new Map(events.map((e) => [e.id, e.timestamp]))
-  const sorted = [...alerts].sort((a, b) => a.timestamp.localeCompare(b.timestamp) || a.ruleId.localeCompare(b.ruleId))
+  const enriched = alerts.map((a) => {
+    if (a.repo || !isGitHubAlert(a)) return a
+    const firstEv = eventById.get(a.eventIds[0])
+    const repo = firstEv ? extractGitHubContext(firstEv).repo : undefined
+    return repo ? { ...a, repo } : a
+  })
+
+  const sorted = [...enriched].sort(
+    (a, b) => a.timestamp.localeCompare(b.timestamp) || a.ruleId.localeCompare(b.ruleId),
+  )
   const groups: AlertGroup[] = []
 
   for (const alert of sorted) {
@@ -57,15 +99,20 @@ export function correlateAlerts(alerts: Alert[], events: LogEvent[]): Incident[]
     if (group) {
       group.alerts.push(alert)
       group.users.add(alert.user)
-      group.ips.add(alert.ip)
-      group.devices.add(alert.device)
+      if (alert.ip) group.ips.add(alert.ip)
+      if (alert.device) group.devices.add(alert.device)
+      if (alert.repo) group.repos.add(alert.repo)
+      if (isGitHubAlert(alert)) group.actorRepos.add(alertActorRepoKey(alert))
       group.lastAt = Math.max(group.lastAt, t)
     } else {
       groups.push({
+        isGitHub: isGitHubAlert(alert),
         alerts: [alert],
         users: new Set([alert.user]),
-        ips: new Set([alert.ip]),
-        devices: new Set([alert.device]),
+        ips: new Set(alert.ip ? [alert.ip] : []),
+        devices: new Set(alert.device ? [alert.device] : []),
+        repos: new Set(alert.repo ? [alert.repo] : []),
+        actorRepos: new Set(isGitHubAlert(alert) ? [alertActorRepoKey(alert)] : []),
         lastAt: t,
       })
     }
@@ -78,7 +125,7 @@ export function correlateAlerts(alerts: Alert[], events: LogEvent[]): Incident[]
     const times = eventIds.map((id) => eventTime.get(id) ?? "").filter(Boolean)
     const first = g.alerts[0]
     return {
-      id: `INC-${first.eventIds[0].replace("EVT-", "")}`,
+      id: `INC-${first.eventIds[0].replace(/^EVT-/, "")}`,
       title: incidentTitle(g.alerts),
       severity: maxSeverity(g.alerts.map((a) => a.severity)),
       confidence: incidentConfidence(g.alerts),
@@ -88,6 +135,7 @@ export function correlateAlerts(alerts: Alert[], events: LogEvent[]): Incident[]
       user: first.user,
       ips: [...g.ips],
       devices: [...g.devices],
+      repos: g.repos.size ? [...g.repos] : undefined,
       startedAt: times[0] ?? first.timestamp,
       updatedAt: times[times.length - 1] ?? first.timestamp,
     }

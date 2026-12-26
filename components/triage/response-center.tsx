@@ -3,7 +3,8 @@
 import Link from "next/link"
 import { useState } from "react"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useDemo } from "@/lib/store"
+import { collectActors, maskText } from "@/lib/report"
+import { resolveEffectiveMaskPii, useDemo } from "@/lib/store"
 import type { ResponseActionStatus } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { formatDateTime, SeverityBadge } from "./badges"
@@ -14,8 +15,25 @@ const ACTION_TABS: Array<"All" | ResponseActionStatus> = ["All", "Pending", "App
 export function ResponseCenter() {
   const actions = useDemo((s) => s.actions)
   const incidents = useDemo((s) => s.incidents)
+  const alertById = useDemo((s) => s.alertById)
+  const eventById = useDemo((s) => s.eventById)
   const audit = useDemo((s) => s.audit)
+  const hydrated = useDemo((s) => s.hydrated)
+  const appMode = useDemo((s) => s.appMode)
+  const maskPii = useDemo((s) => s.maskPii)
+  const maskPiiByMode = useDemo((s) => s.maskPiiByMode)
   const [statusTab, setStatusTab] = useState<"All" | ResponseActionStatus>("All")
+  const maskForId = (id: string) =>
+    resolveEffectiveMaskPii({ appMode, maskPii, hydrated, maskPiiByMode }, id.startsWith("LIVE-"))
+
+  const allActors = collectActors(
+    null,
+    Object.values(alertById),
+    Object.values(eventById),
+  )
+  for (const inc of incidents) {
+    if (inc.user && !allActors.includes(inc.user)) allActors.push(inc.user)
+  }
 
   const filtered = statusTab === "All" ? actions : actions.filter((a) => a.status === statusTab)
   const pending = filtered.filter((a) => a.status === "Pending" || a.status === "Approved")
@@ -27,7 +45,9 @@ export function ResponseCenter() {
       <Link href={`/incidents/${id}`} className="flex items-center gap-2 text-sm hover:underline underline-offset-4">
         <span className="font-mono text-xs text-muted-foreground">{id}</span>
         {inc ? <SeverityBadge severity={inc.severity} /> : null}
-        <span className="truncate">{inc?.title}</span>
+        <span className="truncate">
+          {inc ? maskText(inc.title, allActors, maskForId(id)) : ""}
+        </span>
       </Link>
     )
   }
@@ -94,10 +114,12 @@ export function ResponseCenter() {
                 <li key={e.id} className="flex flex-col gap-1 border-b border-border px-3 py-2.5 last:border-b-0">
                   <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
                     <span>{formatDateTime(e.at)}</span>
-                    <span className={cn(e.actor === "analyst.oncall" ? "text-primary" : "text-muted-foreground")}>{e.actor}</span>
+                    <span className={cn(e.actor === "analyst.oncall" ? "text-primary" : "text-muted-foreground")}>
+                      {maskText(e.actor, allActors, maskForId(e.incidentId))}
+                    </span>
                     <span className="ml-auto">{e.incidentId}</span>
                   </div>
-                  <p className="text-sm leading-relaxed text-pretty">{e.what}</p>
+                  <p className="text-sm leading-relaxed text-pretty">{maskText(e.what, allActors, maskForId(e.incidentId))}</p>
                 </li>
               ))
             )}

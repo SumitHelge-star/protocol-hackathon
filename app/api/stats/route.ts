@@ -1,13 +1,20 @@
 import { NextRequest, NextResponse } from "next/server"
+import { z } from "zod"
 import { handleApiError, resolveSessionOrg } from "@/lib/api/http"
 import { ensureSessionSeeded } from "@/lib/db/demo"
 import { getDashboardStats } from "@/lib/db/stats"
 import { getSupabaseServerClient } from "@/lib/supabase/server"
 
+const querySchema = z.object({
+  mode: z.enum(["demo", "live"]).default("demo"),
+})
+
 export async function GET(request: NextRequest) {
   let org: string
+  let mode: "demo" | "live"
   try {
     org = resolveSessionOrg(request)
+    ;({ mode } = querySchema.parse(Object.fromEntries(request.nextUrl.searchParams.entries())))
   } catch (err) {
     return handleApiError(err)
   }
@@ -18,8 +25,10 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    await ensureSessionSeeded(client, org)
-    const stats = await getDashboardStats(client, org)
+    if (mode === "demo") {
+      await ensureSessionSeeded(client, org)
+    }
+    const stats = await getDashboardStats(client, org, mode)
     return NextResponse.json({ supabaseConnected: true, localMode: false, sessionOrg: org, ...stats })
   } catch (err) {
     const message = err instanceof Error ? err.message : "Supabase query failed"

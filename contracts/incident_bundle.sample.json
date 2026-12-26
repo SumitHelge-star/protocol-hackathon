@@ -1,0 +1,83 @@
+{
+  "session_org": "demo-contract-001",
+  "mode": "demo",
+  "pii_masked": false,
+  "incident": {
+    "id": "INC-0034",
+    "title": "Suspected Account Compromise: priya.sharma",
+    "severity": "High",
+    "confidence": 92,
+    "status": "Awaiting Approval",
+    "user": "priya.sharma",
+    "ips": ["185.220.101.47", "103.21.58.14"],
+    "devices": ["unknown-linux", "macbook-priya"],
+    "repos": [],
+    "started_at": "2026-12-19T09:14:00Z",
+    "updated_at": "2026-12-19T09:20:00Z"
+  },
+  "alerts": [
+    {
+      "id": "ALT-R1-01",
+      "rule_id": "R1",
+      "rule_name": "Brute Force Success",
+      "severity": "High",
+      "confidence": 90,
+      "mitre_id": "T1110",
+      "mitre_name": "Brute Force",
+      "user": "priya.sharma",
+      "ip": "185.220.101.47",
+      "device": "unknown-linux",
+      "repo": null,
+      "ts": "2026-12-19T09:16:00Z",
+      "evidence_event_ids": ["EVT-0034", "EVT-0035", "EVT-0036", "EVT-0037", "EVT-0038", "EVT-0039"]
+    }
+  ],
+  "events": [
+    {
+      "id": "EVT-0034",
+      "ts": "2026-12-19T09:14:00Z",
+      "type": "login_failed",
+      "user": "priya.sharma",
+      "ip": "185.220.101.47",
+      "country": "Romania",
+      "device": "unknown-linux",
+      "resource": null,
+      "status": "bad_password"
+    },
+    {
+      "id": "EVT-0039",
+      "ts": "2026-12-19T09:16:00Z",
+      "type": "login_success",
+      "user": "priya.sharma",
+      "ip": "185.220.101.47",
+      "country": "Romania",
+      "device": "unknown-linux",
+      "resource": null,
+      "status": "ok"
+    }
+  ],
+  "baselines": {
+    "priya.sharma": {
+      "ips": ["103.21.58.14"],
+      "countries": ["IN"],
+      "devices": ["macbook-priya"]
+    }
+  },
+  "action_candidates": [
+    {
+      "action_type": "revoke_session",
+      "target": "priya.sharma",
+      "title": "Revoke active sessions for priya.sharma and block IP 185.220.101.47",
+      "rationale": "Credential was brute-forced and used from a new Romania IP.",
+      "evidence_event_ids": ["EVT-0034", "EVT-0039"]
+    },
+    {
+      "action_type": "block_ip",
+      "target": "185.220.101.47",
+      "title": "Block source IP 185.220.101.47",
+      "rationale": "Stop repeat attempts from the suspicious source IP.",
+      "evidence_event_ids": ["EVT-0034", "EVT-0039"]
+    }
+  ],
+  "follow_up": null
+}

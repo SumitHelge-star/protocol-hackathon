@@ -38,11 +38,17 @@ const SOURCE_FOR: Record<EventType, LogSource> = {
   file_access: "fileserver",
   mfa_device_registered: "mfa",
   session_revoked: "auth",
+  git_push: "github",
+  git_ref_deleted: "github",
+  git_ref_created: "github",
+  collaborator_added: "github",
+  repo_made_public: "github",
+  github_other: "github",
 }
 
 export function formatRawLine(e: Omit<LogEvent, "rawLine">): string {
-  const geo = COUNTRY_CODE[e.country] ?? e.country.slice(0, 2).toUpperCase()
-  const base = `user=${e.user} src=${e.ip} geo=${geo} dev=${e.device}`
+  const geo = e.country ? (COUNTRY_CODE[e.country] ?? e.country.slice(0, 2).toUpperCase()) : "--"
+  const base = `user=${e.user} src=${e.ip ?? "none"} geo=${geo} dev=${e.device ?? "none"}`
   switch (e.eventType) {
     case "login_failed":
       return `${e.timestamp} ${e.source}[sso]: FAILED login ${base} reason=${e.status}`
@@ -53,7 +59,19 @@ export function formatRawLine(e: Omit<LogEvent, "rawLine">): string {
     case "mfa_device_registered":
       return `${e.timestamp} ${e.source}[authn]: NEW_DEVICE registered ${base} factor=push`
     case "session_revoked":
-      return `${e.timestamp} ${e.source}[soar]: SESSION_REVOKED target=${e.user} actor=${e.device} scope=${e.status} (SIMULATED)`
+      return `${e.timestamp} ${e.source}[soar]: SESSION_REVOKED target=${e.user} actor=${e.device ?? "triageiq-soar"} scope=${e.status} (SIMULATED)`
+    case "git_push":
+      return `${e.timestamp} github[push]: PUSH actor=${e.user} res=${e.resource ?? "-"} status=${e.status}`
+    case "git_ref_deleted":
+      return `${e.timestamp} github[delete]: REF_DELETED actor=${e.user} res=${e.resource ?? "-"} status=${e.status}`
+    case "git_ref_created":
+      return `${e.timestamp} github[create]: REF_CREATED actor=${e.user} res=${e.resource ?? "-"} status=${e.status}`
+    case "collaborator_added":
+      return `${e.timestamp} github[member]: COLLABORATOR_ADDED actor=${e.user} res=${e.resource ?? "-"} status=${e.status}`
+    case "repo_made_public":
+      return `${e.timestamp} github[repo]: REPO_PUBLICIZED actor=${e.user} res=${e.resource ?? "-"} status=${e.status}`
+    case "github_other":
+      return `${e.timestamp} github[event]: OTHER actor=${e.user} res=${e.resource ?? "-"} status=${e.status}`
   }
 }
 
@@ -62,9 +80,9 @@ interface MakeEventInput {
   timestamp: string
   eventType: EventType
   user: string
-  ip: string
-  country: string
-  device: string
+  ip: string | null
+  country: string | null
+  device: string | null
   resource?: string
   status?: string
   source?: LogSource
@@ -77,6 +95,12 @@ export function makeEvent(input: MakeEventInput): LogEvent {
     file_access: "ok",
     mfa_device_registered: "registered",
     session_revoked: "all_sessions",
+    git_push: "ok",
+    git_ref_deleted: "deleted",
+    git_ref_created: "created",
+    collaborator_added: "added",
+    repo_made_public: "publicized",
+    github_other: "ok",
   }
   const event: Omit<LogEvent, "rawLine"> = {
     id: input.id,

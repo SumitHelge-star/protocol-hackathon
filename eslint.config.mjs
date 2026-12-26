@@ -3,7 +3,7 @@ import tseslint from "typescript-eslint"
 import nextPlugin from "eslint-config-next"
 
 export default tseslint.config(
-  { ignores: [".next/**", "node_modules/**", "coverage/**"] },
+  { ignores: [".next/**", "node_modules/**", "coverage/**", "agent-service/.venv/**", "mcp-server/.venv/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   ...nextPlugin,

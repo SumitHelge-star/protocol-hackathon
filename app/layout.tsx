@@ -28,11 +28,12 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const liveModeEnabled = process.env.LIVE_MODE_ENABLED?.trim().toLowerCase() === 'true'
   return (
     <html lang="en" className="dark bg-background">
       <body className="font-sans antialiased">
-        <AppShell>{children}</AppShell>
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        <AppShell liveModeEnabled={liveModeEnabled}>{children}</AppShell>
+        {process.env.VERCEL === '1' && <Analytics />}
       </body>
     </html>
   )

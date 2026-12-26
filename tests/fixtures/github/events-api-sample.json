@@ -1,0 +1,86 @@
+[
+  {
+    "id": "9001001",
+    "type": "CreateEvent",
+    "actor": { "login": "alice-dev" },
+    "repo": { "name": "acme-sandbox/demo-app" },
+    "created_at": "2026-12-19T12:00:00Z",
+    "payload": {
+      "ref": "hotfix/auth-fix",
+      "ref_type": "branch",
+      "master_branch": "main"
+    }
+  },
+  {
+    "id": "9001002",
+    "type": "MemberEvent",
+    "actor": { "login": "repo-admin" },
+    "repo": { "name": "acme-sandbox/demo-app" },
+    "created_at": "2026-12-19T12:05:00Z",
+    "payload": {
+      "action": "added",
+      "member": { "login": "outside-contractor" }
+    }
+  },
+  {
+    "id": "9001003",
+    "type": "PushEvent",
+    "actor": { "login": "outside-contractor" },
+    "repo": { "name": "acme-sandbox/demo-app" },
+    "created_at": "2026-12-19T12:12:00Z",
+    "payload": {
+      "ref": "refs/heads/main",
+      "head": "deadbeef0001",
+      "before": "deadbeef0000",
+      "forced": true,
+      "size": 1,
+      "commits": [{ "sha": "deadbeef0001", "message": "emergency override" }]
+    }
+  },
+  {
+    "id": "9001004",
+    "type": "DeleteEvent",
+    "actor": { "login": "outside-contractor" },
+    "repo": { "name": "acme-sandbox/demo-app" },
+    "created_at": "2026-12-19T12:14:00Z",
+    "payload": { "ref": "feature/audit-logs", "ref_type": "branch" }
+  },
+  {
+    "id": "9001005",
+    "type": "DeleteEvent",
+    "actor": { "login": "outside-contractor" },
+    "repo": { "name": "acme-sandbox/demo-app" },
+    "created_at": "2026-12-19T12:15:00Z",
+    "payload": { "ref": "feature/mfa-checks", "ref_type": "branch" }
+  },
+  {
+    "id": "9001006",
+    "type": "DeleteEvent",
+    "actor": { "login": "outside-contractor" },
+    "repo": { "name": "acme-sandbox/demo-app" },
+    "created_at": "2026-12-19T12:16:00Z",
+    "payload": { "ref": "release/v1", "ref_type": "tag" }
+  },
+  {
+    "id": "9001007",
+    "type": "PublicEvent",
+    "actor": { "login": "outside-contractor" },
+    "repo": { "name": "acme-sandbox/demo-app" },
+    "created_at": "2026-12-19T12:18:00Z",
+    "payload": {}
+  },
+  {
+    "id": "9001008",
+    "type": "WatchEvent",
+    "actor": { "login": "random-viewer" },
+    "repo": { "name": "acme-sandbox/demo-app" },
+    "created_at": "2026-12-19T12:19:00Z",
+    "payload": { "action": "started" }
+  },
+  {
+    "id": "9001009",
+    "type": "PushEvent",
+    "actor": { "login": "" },
+    "created_at": "not-a-date"
+  }
+]

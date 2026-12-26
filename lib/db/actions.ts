@@ -1,5 +1,5 @@
 import type { TypedSupabaseClient } from "@/lib/supabase/server"
-import type { ResponseAction, ResponseActionStatus, ResponseActionType } from "@/lib/types"
+import type { AppMode, ResponseAction, ResponseActionStatus, ResponseActionType } from "@/lib/types"
 import type { TablesInsert, TablesUpdate } from "@/types/database"
 import { mapResponseActionRow } from "./mappers"
 
@@ -7,6 +7,7 @@ export async function listActions(
   client: TypedSupabaseClient,
   org: string,
   status?: ResponseActionStatus,
+  mode?: AppMode,
 ): Promise<ResponseAction[]> {
   let query = client
     .from("response_actions")
@@ -15,6 +16,9 @@ export async function listActions(
     .order("requested_at", { ascending: true })
   if (status) {
     query = query.eq("status", status)
+  }
+  if (mode) {
+    query = query.eq("mode", mode)
   }
   const { data, error } = await query
   if (error) throw error
@@ -47,11 +51,13 @@ export async function createPendingAction(
     title: string
     reason: string
     requestedAt: string
+    mode?: AppMode
   },
 ): Promise<ResponseAction> {
   const row: TablesInsert<"response_actions"> = {
     id: input.id,
     org,
+    mode: input.mode ?? "demo",
     incident_id: input.incidentId,
     type: input.steps[0],
     steps: input.steps,

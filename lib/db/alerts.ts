@@ -1,11 +1,21 @@
 import type { TypedSupabaseClient } from "@/lib/supabase/server"
-import type { Alert } from "@/lib/types"
+import type { Alert, AppMode } from "@/lib/types"
 import type { TablesInsert } from "@/types/database"
 import { mapAlertRow } from "./mappers"
 
-export async function listAlerts(client: TypedSupabaseClient, org: string): Promise<Alert[]> {
+export async function listAlerts(
+  client: TypedSupabaseClient,
+  org: string,
+  mode: AppMode = "demo",
+): Promise<Alert[]> {
   const [{ data: alertRows, error: alertErr }, { data: linkRows, error: linkErr }] = await Promise.all([
-    client.from("alerts").select("*").eq("org", org).order("ts", { ascending: true }).order("rule_id", { ascending: true }),
+    client
+      .from("alerts")
+      .select("*")
+      .eq("org", org)
+      .eq("mode", mode)
+      .order("ts", { ascending: true })
+      .order("rule_id", { ascending: true }),
     client.from("alert_events").select("alert_id, event_id").eq("org", org),
   ])
   if (alertErr) throw alertErr
@@ -21,12 +31,18 @@ export async function listAlerts(client: TypedSupabaseClient, org: string): Prom
   return (alertRows ?? []).map((row) => mapAlertRow(row, eventMap.get(row.id) ?? []))
 }
 
-export async function upsertAlerts(client: TypedSupabaseClient, org: string, alerts: Alert[]): Promise<void> {
+export async function upsertAlerts(
+  client: TypedSupabaseClient,
+  org: string,
+  alerts: Alert[],
+  mode: AppMode = "demo",
+): Promise<void> {
   if (alerts.length === 0) return
 
   const alertRows: TablesInsert<"alerts">[] = alerts.map((a) => ({
     id: a.id,
     org,
+    mode,
     rule_id: a.ruleId,
     rule_name: a.ruleName,
     severity: a.severity,

@@ -1,0 +1,16 @@
+.venv
+__pycache__
+.pytest_cache
+.ruff_cache
+.env*
+evals/.cache
+evals/results/*
+!evals/results/latest.json
+kb_index/.bench_emb_cache
+kb_index/emb_cache
+*.log
+
+.cache
+*.egg-info
+*.sqlite*
+kb_index

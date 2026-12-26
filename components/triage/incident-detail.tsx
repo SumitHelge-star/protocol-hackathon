@@ -6,10 +6,21 @@ import useSWR from "swr"
 import { ArrowLeft, Sparkles } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { getDemoSessionHeaders } from "@/lib/demo-session"
-import { attackPhase, buildFindings, generateSummary, getIncidentUsers, type Finding } from "@/lib/report"
-import { useDemo } from "@/lib/store"
+import {
+  attackPhase,
+  buildFindings,
+  collectActors,
+  generateSummary,
+  getIncidentUsers,
+  maskActor,
+  maskText,
+  type Finding,
+} from "@/lib/report"
+import { resolveEffectiveMaskPii, useDemo } from "@/lib/store"
 import type { Alert, Incident, LogEvent, ResponseAction, VerifyResult } from "@/lib/types"
 import { cn } from "@/lib/utils"
+import { AiInvestigatorPanel } from "./ai-investigator-panel"
+import { useLiveModeEnabled } from "./app-shell"
 import { ConfidenceBadge, formatDateTime, formatTime, MitreTag, SeverityBadge, SeverityDot, StatusBadge } from "./badges"
 import { EVENT_TYPE_STYLE } from "./live-log-feed"
 import { PipelineStrip, pipelineStage } from "./pipeline-strip"
@@ -43,11 +54,16 @@ export function IncidentDetail({ id }: { id: string }) {
   const selectEvent = useDemo((s) => s.selectEvent)
   const hydrated = useDemo((s) => s.hydrated)
   const backendMode = useDemo((s) => s.backendMode)
+  const appMode = useDemo((s) => s.appMode)
+  const maskPii = useDemo((s) => s.maskPii)
+  const maskPiiByMode = useDemo((s) => s.maskPiiByMode)
+  const setAppMode = useDemo((s) => s.setAppMode)
+  const liveModeEnabled = useLiveModeEnabled()
   const recordVerifyResult = useDemo((s) => s.recordVerifyResult)
   const [highlight, setHighlight] = useState<{ ids: Set<string>; key: number }>({ ids: new Set(), key: 0 })
 
   const { data: remoteDetail, isLoading: remoteLoading } = useSWR<RemoteIncidentDetail | null>(
-    backendMode === "supabase" ? `/api/incidents/${id}` : null,
+    hydrated && backendMode === "supabase" ? `/api/incidents/${id}` : null,
     fetchDetail,
     { revalidateOnFocus: true },
   )
@@ -76,6 +92,19 @@ export function IncidentDetail({ id }: { id: string }) {
     [remoteDetail, alerts, eventById],
   )
   const summary = useMemo(() => (incident ? generateSummary({ incident, alerts, events }) : null), [incident, alerts, events])
+  const isLiveIncident =
+    id.startsWith("LIVE-") ||
+    Boolean(incident?.id.startsWith("LIVE-")) ||
+    events.some((e) => e.sourceKind === "github" || e.sourceKind === "upload")
+  const effectiveMaskPii = resolveEffectiveMaskPii(
+    { appMode, maskPii, hydrated, maskPiiByMode },
+    isLiveIncident,
+  )
+
+  useEffect(() => {
+    if (!hydrated || !isLiveIncident || appMode === "live" || !liveModeEnabled) return
+    setAppMode("live")
+  }, [hydrated, isLiveIncident, appMode, liveModeEnabled, setAppMode])
 
   if (!hydrated || (backendMode === "supabase" && remoteLoading && !incident)) {
     return <div className="mx-auto h-40 max-w-7xl animate-pulse rounded-lg bg-muted/40" aria-busy="true" aria-label="Loading incident" />
@@ -96,6 +125,13 @@ export function IncidentDetail({ id }: { id: string }) {
   const flagged = new Set(alerts.flatMap((a) => a.eventIds))
   const files = [...new Set(events.filter((e) => e.resource && flagged.has(e.id)).map((e) => e.resource as string))]
   const usersInfo = getIncidentUsers(incident, alerts)
+  const primaryUser = usersInfo.users[0] ?? incident.user
+  const allActors = collectActors(incident, alerts, events)
+  const maskedUsers = usersInfo.users.map((u) => maskActor(u, effectiveMaskPii))
+  const maskedHeaderLabel =
+    usersInfo.extraCount > 0 ? `${maskActor(primaryUser, effectiveMaskPii)} +${usersInfo.extraCount}` : maskActor(primaryUser, effectiveMaskPii)
+  const maskedFiles = files.map((f) => maskText(f, allActors, effectiveMaskPii))
+  const maskedDevices = incident.devices.map((d) => maskText(d, allActors, effectiveMaskPii))
 
   const showEvidence = (ids: string[]) => {
     setHighlight((h) => ({ ids: new Set(ids), key: h.key + 1 }))
@@ -116,11 +152,18 @@ export function IncidentDetail({ id }: { id: string }) {
           <ConfidenceBadge value={incident.confidence} />
           {usersInfo.extraCount > 0 ? (
             <span className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-              {usersInfo.label}
+              {maskedHeaderLabel}
+            </span>
+          ) : null}
+          {isLiveIncident && appMode !== "live" ? (
+            <span className="rounded border border-sev-high/45 bg-sev-high/10 px-1.5 py-0.5 font-mono text-[11px] text-sev-high">
+              Live incident · PII masking enforced
             </span>
           ) : null}
         </div>
-        <h1 className="text-xl font-semibold tracking-tight text-balance">{incident.title}</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-balance">
+          {maskText(incident.title, allActors, effectiveMaskPii)}
+        </h1>
         <p className="text-sm text-muted-foreground">
           {formatDateTime(incident.startedAt)} to {formatDateTime(incident.updatedAt)}
         </p>
@@ -138,10 +181,18 @@ export function IncidentDetail({ id }: { id: string }) {
               <CardDescription>Generated from the correlated alerts ({summary.source})</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
-              <p className="font-medium text-pretty">{summary.headline}</p>
-              <p className="text-sm leading-relaxed text-pretty text-foreground/85">{summary.body}</p>
+              <p className="font-medium text-pretty">{maskText(summary.headline, allActors, effectiveMaskPii)}</p>
+              <p className="text-sm leading-relaxed text-pretty text-foreground/85">{maskText(summary.body, allActors, effectiveMaskPii)}</p>
             </CardContent>
           </Card>
+
+          <AiInvestigatorPanel
+            incident={incident}
+            alerts={alerts}
+            events={events}
+            onHighlightEvidence={showEvidence}
+            maskPiiOverride={effectiveMaskPii}
+          />
 
           <section aria-labelledby="findings-heading" className="flex flex-col gap-3">
             <h2 id="findings-heading" className="text-sm font-medium">
@@ -159,7 +210,7 @@ export function IncidentDetail({ id }: { id: string }) {
                       </span>
                       <ConfidenceBadge value={f.confidence} className="ml-auto" />
                     </div>
-                    <p className="text-sm leading-relaxed text-foreground/85 text-pretty">{f.description}</p>
+                    <p className="text-sm leading-relaxed text-foreground/85 text-pretty">{maskText(f.description, allActors, effectiveMaskPii)}</p>
                     <div className="flex flex-wrap items-center gap-1.5">
                       {alert ? <MitreTag id={alert.mitre.id} name={alert.mitre.name} /> : null}
                       <span className="text-xs text-muted-foreground">Evidence:</span>
@@ -213,8 +264,10 @@ export function IncidentDetail({ id }: { id: string }) {
                       </span>
                       <span className="truncate">
                         <span className={cn("font-medium", style.className)}>{style.label}</span>{" "}
-                        <span className="text-muted-foreground">{e.id}</span> {e.ip} {e.device}
-                        {e.resource ? ` ${e.resource}` : ""}
+                        <span className="text-muted-foreground">{e.id}</span>{" "}
+                        <span className="text-muted-foreground">[{e.sourceKind ?? "synthetic"}]</span>{" "}
+                        {e.ip ?? "no-ip"} {e.device ? maskText(e.device, allActors, effectiveMaskPii) : ""}
+                        {e.resource ? ` ${maskText(e.resource, allActors, effectiveMaskPii)}` : ""}
                       </span>
                     </button>
                   </li>
@@ -225,7 +278,7 @@ export function IncidentDetail({ id }: { id: string }) {
         </div>
 
         <div className="flex flex-col gap-5">
-          <ResponsePanel incident={incident} />
+          <ResponsePanel incident={incident} remoteActions={remoteDetail?.actions} maskPiiOverride={effectiveMaskPii} />
           <Card className="gap-3">
             <CardHeader>
               <CardTitle className="text-sm">Entities</CardTitle>
@@ -233,10 +286,10 @@ export function IncidentDetail({ id }: { id: string }) {
             <CardContent>
               <dl className="flex flex-col gap-3 text-sm">
                 {[
-                  ["User", usersInfo.users],
-                  ["IPs", incident.ips],
-                  ["Devices", incident.devices],
-                  ["Files touched", files.length ? files : ["none"]],
+                  ["User", maskedUsers],
+                  ["IPs", incident.ips.length ? incident.ips : ["none (not provided)"]],
+                  ["Devices", maskedDevices.length ? maskedDevices : ["none (not provided)"]],
+                  ["Files / resources", maskedFiles.length ? maskedFiles : ["none"]],
                 ].map(([label, values]) => (
                   <div key={label as string} className="flex flex-col gap-1">
                     <dt className="text-xs text-muted-foreground">{label as string}</dt>

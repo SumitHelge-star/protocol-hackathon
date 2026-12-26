@@ -14,6 +14,96 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_memories: {
+        Row: {
+          active: boolean
+          created_at: string
+          expires_at: string
+          id: string
+          key: string
+          org: string
+          scope: string
+          source_feedback_id: string | null
+          value: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          expires_at?: string
+          id: string
+          key: string
+          org: string
+          scope: string
+          source_feedback_id?: string | null
+          value: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          expires_at?: string
+          id?: string
+          key?: string
+          org?: string
+          scope?: string
+          source_feedback_id?: string | null
+          value?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_memories_feedback_fk"
+            columns: ["org", "source_feedback_id"]
+            isOneToOne: false
+            referencedRelation: "analyst_feedback"
+            referencedColumns: ["org", "id"]
+          },
+        ]
+      }
+      ai_investigations: {
+        Row: {
+          created_at: string
+          guardrail_notes: NonNullable<Json>
+          id: string
+          incident_id: string
+          mode: string
+          org: string
+          proposed_action: NonNullable<Json>
+          report: NonNullable<Json>
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          guardrail_notes?: NonNullable<Json>
+          id: string
+          incident_id: string
+          mode: string
+          org: string
+          proposed_action: NonNullable<Json>
+          report: NonNullable<Json>
+          source: string
+        }
+        Update: {
+          created_at?: string
+          guardrail_notes?: NonNullable<Json>
+          id?: string
+          incident_id?: string
+          mode?: string
+          org?: string
+          proposed_action?: NonNullable<Json>
+          report?: NonNullable<Json>
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_investigations_incident_fk"
+            columns: ["org", "incident_id"]
+            isOneToOne: false
+            referencedRelation: "incidents"
+            referencedColumns: ["org", "id"]
+          },
+        ]
+      }
       alert_events: {
         Row: {
           alert_id: string
@@ -52,11 +142,12 @@ export type Database = {
         Row: {
           confidence: number
           created_at: string
-          device: string
+          device: string | null
           id: string
-          ip: string
+          ip: string | null
           mitre_id: string
           mitre_name: string
+          mode: string
           org: string
           rule_id: string
           rule_name: string
@@ -68,11 +159,12 @@ export type Database = {
         Insert: {
           confidence: number
           created_at?: string
-          device: string
+          device?: string | null
           id: string
-          ip: string
+          ip?: string | null
           mitre_id: string
           mitre_name: string
+          mode?: string
           org?: string
           rule_id: string
           rule_name: string
@@ -83,11 +175,12 @@ export type Database = {
         Update: {
           confidence?: number
           created_at?: string
-          device?: string
+          device?: string | null
           id?: string
-          ip?: string
+          ip?: string | null
           mitre_id?: string
           mitre_name?: string
+          mode?: string
           org?: string
           rule_id?: string
           rule_name?: string
@@ -96,6 +189,57 @@ export type Database = {
           username?: string
         }
         Relationships: []
+      }
+      analyst_feedback: {
+        Row: {
+          action_type: string | null
+          ai_investigation_id: string | null
+          created_at: string
+          helpful: boolean | null
+          id: string
+          incident_id: string
+          note: string
+          org: string
+          rating: number | null
+          rule_ids: NonNullable<Json>
+          verdict: string
+        }
+        ComputedFields: never
+        Insert: {
+          action_type?: string | null
+          ai_investigation_id?: string | null
+          created_at?: string
+          helpful?: boolean | null
+          id: string
+          incident_id: string
+          note?: string
+          org: string
+          rating?: number | null
+          rule_ids?: NonNullable<Json>
+          verdict: string
+        }
+        Update: {
+          action_type?: string | null
+          ai_investigation_id?: string | null
+          created_at?: string
+          helpful?: boolean | null
+          id?: string
+          incident_id?: string
+          note?: string
+          org?: string
+          rating?: number | null
+          rule_ids?: NonNullable<Json>
+          verdict?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "analyst_feedback_incident_fk"
+            columns: ["org", "incident_id"]
+            isOneToOne: false
+            referencedRelation: "incidents"
+            referencedColumns: ["org", "id"]
+          },
+        ]
       }
       audit_log: {
         Row: {
@@ -145,6 +289,48 @@ export type Database = {
           },
           {
             foreignKeyName: "audit_log_incident_id_fkey"
+            columns: ["org", "incident_id"]
+            isOneToOne: false
+            referencedRelation: "incidents"
+            referencedColumns: ["org", "id"]
+          },
+        ]
+      }
+      decision_outcomes: {
+        Row: {
+          action_type: string
+          created_at: string
+          decision: string
+          id: string
+          incident_id: string
+          org: string
+          rule_signature: string
+          severity: string
+        }
+        ComputedFields: never
+        Insert: {
+          action_type: string
+          created_at?: string
+          decision: string
+          id: string
+          incident_id: string
+          org: string
+          rule_signature: string
+          severity: string
+        }
+        Update: {
+          action_type?: string
+          created_at?: string
+          decision?: string
+          id?: string
+          incident_id?: string
+          org?: string
+          rule_signature?: string
+          severity?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "decision_outcomes_incident_fk"
             columns: ["org", "incident_id"]
             isOneToOne: false
             referencedRelation: "incidents"
@@ -291,6 +477,7 @@ export type Database = {
           devices: string[]
           id: string
           ips: string[]
+          mode: string
           org: string
           reopened_count: number
           severity: string
@@ -307,6 +494,7 @@ export type Database = {
           devices?: string[]
           id: string
           ips?: string[]
+          mode?: string
           org?: string
           reopened_count?: number
           severity: string
@@ -322,6 +510,7 @@ export type Database = {
           devices?: string[]
           id?: string
           ips?: string[]
+          mode?: string
           org?: string
           reopened_count?: number
           severity?: string
@@ -333,20 +522,61 @@ export type Database = {
         }
         Relationships: []
       }
+      ingest_sources: {
+        Row: {
+          config: NonNullable<Json>
+          created_at: string
+          id: string
+          kind: string
+          label: string
+          last_etag: string | null
+          last_polled_at: string | null
+          org: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          config?: NonNullable<Json>
+          created_at?: string
+          id: string
+          kind: string
+          label: string
+          last_etag?: string | null
+          last_polled_at?: string | null
+          org?: string
+          status?: string
+        }
+        Update: {
+          config?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          kind?: string
+          label?: string
+          last_etag?: string | null
+          last_polled_at?: string | null
+          org?: string
+          status?: string
+        }
+        Relationships: []
+      }
       log_events: {
         Row: {
           batch: string
-          country: string
+          country: string | null
           created_at: string
-          device: string
+          device: string | null
           event_type: string
+          external_id: string | null
           id: string
-          ip: string
+          ingested_at: string
+          ip: string | null
           is_active: boolean
           org: string
           raw_line: string
+          raw_payload: Json | null
           resource: string | null
           source: string
+          source_kind: string
           status: string
           ts: string
           username: string
@@ -354,37 +584,86 @@ export type Database = {
         ComputedFields: never
         Insert: {
           batch?: string
-          country: string
+          country?: string | null
           created_at?: string
-          device: string
+          device?: string | null
           event_type: string
+          external_id?: string | null
           id: string
-          ip: string
+          ingested_at?: string
+          ip?: string | null
           is_active?: boolean
           org?: string
           raw_line: string
+          raw_payload?: Json | null
           resource?: string | null
           source: string
+          source_kind?: string
           status: string
           ts: string
           username: string
         }
         Update: {
           batch?: string
-          country?: string
+          country?: string | null
           created_at?: string
-          device?: string
+          device?: string | null
           event_type?: string
+          external_id?: string | null
           id?: string
-          ip?: string
+          ingested_at?: string
+          ip?: string | null
           is_active?: boolean
           org?: string
           raw_line?: string
+          raw_payload?: Json | null
           resource?: string | null
           source?: string
+          source_kind?: string
           status?: string
           ts?: string
           username?: string
+        }
+        Relationships: []
+      }
+      org_preferences: {
+        Row: {
+          live_mask_default: boolean
+          org: string
+          preferred_action_order: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          live_mask_default?: boolean
+          org: string
+          preferred_action_order?: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          live_mask_default?: boolean
+          org?: string
+          preferred_action_order?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      rate_limits: {
+        Row: {
+          count: number
+          key: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          count?: number
+          key: string
+          window_start: string
+        }
+        Update: {
+          count?: number
+          key?: string
+          window_start?: string
         }
         Relationships: []
       }
@@ -395,6 +674,7 @@ export type Database = {
           executed_at: string | null
           id: string
           incident_id: string
+          mode: string
           org: string
           reason: string
           requested_at: string
@@ -411,6 +691,7 @@ export type Database = {
           executed_at?: string | null
           id: string
           incident_id: string
+          mode?: string
           org?: string
           reason: string
           requested_at?: string
@@ -426,6 +707,7 @@ export type Database = {
           executed_at?: string | null
           id?: string
           incident_id?: string
+          mode?: string
           org?: string
           reason?: string
           requested_at?: string
@@ -503,6 +785,14 @@ export type Database = {
     }
     Functions: {
       cleanup_old_demo_sessions: { Args: { max_age?: string }; Returns: number }
+      get_dashboard_stats: {
+        Args: { p_mode?: string; p_org: string }
+        Returns: Json
+      }
+      increment_rate_limit: {
+        Args: { p_key: string; p_window_seconds?: number }
+        Returns: number
+      }
     }
     Enums: {
       [_ in never]: never

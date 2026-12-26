@@ -1,0 +1,1273 @@
+{
+  "total_documents": 40,
+  "total_chunks": 96,
+  "documents": [
+    {
+      "doc_id": "ATT-T1005",
+      "title": "MITRE ATT&CK T1005 \u2014 Data from Local System",
+      "type": "attack_technique",
+      "tags": [
+        "collection",
+        "fileserver",
+        "exfiltration-prep",
+        "rule-r3"
+      ],
+      "mitre_ids": [
+        "T1005"
+      ],
+      "version": "1.0",
+      "source_path": "attack_techniques/T1005.md",
+      "url": "https://attack.mitre.org/techniques/T1005/",
+      "chunks": [
+        {
+          "chunk_id": "ATT-T1005#tactic-and-overview",
+          "section": "Tactic and Overview",
+          "snippet": "MITRE ATT&CK T1005 \u2014 Data from Local System \u2014 Tactic and Overview\nTactic: Collection. Following initial access, adversaries search local file servers, shared network drives, and sensitive repositories to stage financial, legal, or personnel records prior to exfiltration. Rule R3 triggers when sensitive folders are read..."
+        },
+        {
+          "chunk_id": "ATT-T1005#log-signatures-and-false-positives",
+          "section": "Log Signatures and False Positives",
+          "snippet": "MITRE ATT&CK T1005 \u2014 Data from Local System \u2014 Log Signatures and False Positives\nAudit trails capture file_access events targeting payroll spreadsheets, compensation exports, HR rosters, or legal agreements from an unfamiliar endpoint or foreign IP. Month-end finance closes by authorized payroll administrators using co..."
+        },
+        {
+          "chunk_id": "ATT-T1005#investigation-questions",
+          "section": "Investigation Questions",
+          "snippet": "MITRE ATT&CK T1005 \u2014 Data from Local System \u2014 Investigation Questions\nVerify whether the user role normally accesses payroll or legal directories during the observed hour. Correlate file reads with preceding failed logins and any new MFA registrations to establish takeover intent."
+        }
+      ]
+    },
+    {
+      "doc_id": "ATT-T1021",
+      "title": "MITRE ATT&CK T1021 \u2014 Remote Services",
+      "type": "attack_technique",
+      "tags": [
+        "lateral-movement",
+        "shared-host",
+        "fileserver"
+      ],
+      "mitre_ids": [
+        "T1021"
+      ],
+      "version": "1.0",
+      "source_path": "attack_techniques/T1021.md",
+      "url": "https://attack.mitre.org/techniques/T1021/",
+      "chunks": [
+        {
+          "chunk_id": "ATT-T1021#tactic-and-overview",
+          "section": "Tactic and Overview",
+          "snippet": "MITRE ATT&CK T1021 \u2014 Remote Services \u2014 Tactic and Overview\nTactic: Lateral Movement. Adversaries authenticate between internal workstations, file shares, and administrative consoles using valid sessions to reach high-value repositories or switch user contexts on shared hosts."
+        },
+        {
+          "chunk_id": "ATT-T1021#log-signatures-and-false-positives",
+          "section": "Log Signatures and False Positives",
+          "snippet": "MITRE ATT&CK T1021 \u2014 Remote Services \u2014 Log Signatures and False Positives\nMultiple distinct user identities authenticating from a single suspect IP or shared workstation endpoint inside a narrow sixty-minute correlation window. Lab kiosks, IT jump boxes, and helpdesk pairing stations legitimately host multiple logins p..."
+        },
+        {
+          "chunk_id": "ATT-T1021#investigation-questions",
+          "section": "Investigation Questions",
+          "snippet": "MITRE ATT&CK T1021 \u2014 Remote Services \u2014 Investigation Questions\nVerify endpoint ownership and confirm whether secondary user logins followed an initial R1 or R2 alert on that shared device or source IP."
+        }
+      ]
+    },
+    {
+      "doc_id": "ATT-T1070",
+      "title": "MITRE ATT&CK T1070 \u2014 Indicator Removal",
+      "type": "attack_technique",
+      "tags": [
+        "defense-evasion",
+        "github",
+        "branch-deletion",
+        "rule-g2"
+      ],
+      "mitre_ids": [
+        "T1070"
+      ],
+      "version": "1.0",
+      "source_path": "attack_techniques/T1070.md",
+      "url": "https://attack.mitre.org/techniques/T1070/",
+      "chunks": [
+        {
+          "chunk_id": "ATT-T1070#tactic-and-overview",
+          "section": "Tactic and Overview",
+          "snippet": "MITRE ATT&CK T1070 \u2014 Indicator Removal \u2014 Tactic and Overview\nTactic: Defense Evasion. Adversaries delete audit artifacts, deployment tags, or working branches to conceal unauthorized changes and frustrate forensic reconstruction. Rule G2 identifies three or more git_ref_deleted events by one actor inside a ten-minute b..."
+        },
+        {
+          "chunk_id": "ATT-T1070#log-signatures-and-false-positives",
+          "section": "Log Signatures and False Positives",
+          "snippet": "MITRE ATT&CK T1070 \u2014 Indicator Removal \u2014 Log Signatures and False Positives\nRapid sequences of DeleteEvent telemetry removing multiple feature, release, or backup refs/tags in seconds. Post-release branch pruning scripts or engineers tidying merged topic branches during sprint closeout are common benign triggers."
+        },
+        {
+          "chunk_id": "ATT-T1070#investigation-questions",
+          "section": "Investigation Questions",
+          "snippet": "MITRE ATT&CK T1070 \u2014 Indicator Removal \u2014 Investigation Questions\nDetermine whether release tags or unmerged audit branches were removed alongside a force push or off-hours commit. Confirm whether automated CI garbage collection explains the actor and timing."
+        }
+      ]
+    },
+    {
+      "doc_id": "ATT-T1078",
+      "title": "MITRE ATT&CK T1078 \u2014 Valid Accounts",
+      "type": "attack_technique",
+      "tags": [
+        "initial-access",
+        "persistence",
+        "defense-evasion",
+        "valid-accounts",
+        "rule-r2",
+        "rule-r6",
+        "rule-g5",
+        "rule-g6"
+      ],
+      "mitre_ids": [
+        "T1078"
+      ],
+      "version": "1.0",
+      "source_path": "attack_techniques/T1078.md",
+      "url": "https://attack.mitre.org/techniques/T1078/",
+      "chunks": [
+        {
+          "chunk_id": "ATT-T1078#tactic-and-overview",
+          "section": "Tactic and Overview",
+          "snippet": "MITRE ATT&CK T1078 \u2014 Valid Accounts \u2014 Tactic and Overview\nTactics: Defense Evasion, Persistence, Privilege Escalation, Initial Access. Attackers leverage compromised or stale legitimate credentials to blend into routine administrative and user workflows. TriageIQ maps unusual login locations (R2), post-containment repl..."
+        },
+        {
+          "chunk_id": "ATT-T1078#log-signatures-and-false-positives",
+          "section": "Log Signatures and False Positives",
+          "snippet": "MITRE ATT&CK T1078 \u2014 Valid Accounts \u2014 Log Signatures and False Positives\nBehavioral anomalies include valid login_success from an unseen country, Tor exit IP, or unregistered endpoint, or continued token use after session revocation. Common benign explanations include international business travel, commercial VPN exit ..."
+        },
+        {
+          "chunk_id": "ATT-T1078#investigation-questions",
+          "section": "Investigation Questions",
+          "snippet": "MITRE ATT&CK T1078 \u2014 Valid Accounts \u2014 Investigation Questions\nCompare current source IP, device fingerprint, and login hour against the account baseline. During post-containment verification, any login_success or file_access from the suspect infrastructure mandates reopening at Critical severity and full credential era..."
+        }
+      ]
+    },
+    {
+      "doc_id": "ATT-T1098",
+      "title": "MITRE ATT&CK T1098 \u2014 Account Manipulation",
+      "type": "attack_technique",
+      "tags": [
+        "persistence",
+        "privilege-escalation",
+        "github",
+        "collaborator",
+        "rule-g3"
+      ],
+      "mitre_ids": [
+        "T1098"
+      ],
+      "version": "1.0",
+      "source_path": "attack_techniques/T1098.md",
+      "url": "https://attack.mitre.org/techniques/T1098/",
+      "chunks": [
+        {
+          "chunk_id": "ATT-T1098#tactic-and-overview",
+          "section": "Tactic and Overview",
+          "snippet": "MITRE ATT&CK T1098 \u2014 Account Manipulation \u2014 Tactic and Overview\nTactics: Persistence, Privilege Escalation. Adversaries modify account memberships, repository collaborator grants, API permissions, or visibility controls to maintain durable access. Rule G3 correlates collaborator_added or repo_made_public events followe..."
+        },
+        {
+          "chunk_id": "ATT-T1098#log-signatures-and-false-positives",
+          "section": "Log Signatures and False Positives",
+          "snippet": "MITRE ATT&CK T1098 \u2014 Account Manipulation \u2014 Log Signatures and False Positives\nGitHub audit telemetry reveals unexpected MemberEvent additions or PublicEvent visibility transitions shortly before new code hits a repository. Authorized contractor onboarding or scheduled open-source release launches can appear similar wh..."
+        },
+        {
+          "chunk_id": "ATT-T1098#investigation-questions",
+          "section": "Investigation Questions",
+          "snippet": "MITRE ATT&CK T1098 \u2014 Account Manipulation \u2014 Investigation Questions\nConfirm the inviting maintainer and newly added account against approved IAM onboarding records. Review every commit introduced within the thirty-minute window after privilege or visibility modification."
+        }
+      ]
+    },
+    {
+      "doc_id": "ATT-T1098.005",
+      "title": "MITRE ATT&CK T1098.005 \u2014 Account Manipulation: Device Registration",
+      "type": "attack_technique",
+      "tags": [
+        "persistence",
+        "privilege-escalation",
+        "mfa",
+        "device-registration",
+        "rule-r4"
+      ],
+      "mitre_ids": [
+        "T1098.005"
+      ],
+      "version": "1.0",
+      "source_path": "attack_techniques/T1098_005.md",
+      "url": "https://attack.mitre.org/techniques/T1098/005/",
+      "chunks": [
+        {
+          "chunk_id": "ATT-T1098.005#tactic-and-overview",
+          "section": "Tactic and Overview",
+          "snippet": "MITRE ATT&CK T1098.005 \u2014 Account Manipulation: Device Registration \u2014 Tactic and Overview\nTactics: Persistence, Privilege Escalation. Attackers register a rogue hardware key, authenticator app, or mobile endpoint onto an already-compromised identity to survive password resets or session revocation. Rule R4 flags mfa_dev..."
+        },
+        {
+          "chunk_id": "ATT-T1098.005#log-signatures-and-false-positives",
+          "section": "Log Signatures and False Positives",
+          "snippet": "MITRE ATT&CK T1098.005 \u2014 Account Manipulation: Device Registration \u2014 Log Signatures and False Positives\nMFA audit records capture mfa_device_registered naming an unrecognized phone or emulator from the suspicious session IP. Legitimate hardware phone upgrades usually occur from corporate VPN endpoints or trusted home n..."
+        },
+        {
+          "chunk_id": "ATT-T1098.005#investigation-questions",
+          "section": "Investigation Questions",
+          "snippet": "MITRE ATT&CK T1098.005 \u2014 Account Manipulation: Device Registration \u2014 Investigation Questions\nCheck whether session revocation alone stopped access or if a newly registered device allowed post-containment re-entry under R6. Always pair account disablement with removal of unverified MFA authenticators before resolution."
+        }
+      ]
+    },
+    {
+      "doc_id": "ATT-T1110",
+      "title": "MITRE ATT&CK T1110 \u2014 Brute Force",
+      "type": "attack_technique",
+      "tags": [
+        "credential-access",
+        "auth",
+        "brute-force",
+        "rule-r1"
+      ],
+      "mitre_ids": [
+        "T1110"
+      ],
+      "version": "1.0",
+      "source_path": "attack_techniques/T1110.md",
+      "url": "https://attack.mitre.org/techniques/T1110/",
+      "chunks": [
+        {
+          "chunk_id": "ATT-T1110#tactic-and-overview",
+          "section": "Tactic and Overview",
+          "snippet": "MITRE ATT&CK T1110 \u2014 Brute Force \u2014 Tactic and Overview\nTactic: Credential Access. Adversaries systematically submit guessed passwords, credential lists, or PINs against authentication endpoints to obtain valid account access. In TriageIQ, rule R1 models repeated failed logins from a single origin followed by a successf..."
+        },
+        {
+          "chunk_id": "ATT-T1110#log-signatures-and-false-positives",
+          "section": "Log Signatures and False Positives",
+          "snippet": "MITRE ATT&CK T1110 \u2014 Brute Force \u2014 Log Signatures and False Positives\nLook for five or more consecutive login_failed events targeting one username from a single external IP within a ten-minute window, immediately succeeded by login_success from the same origin or Tor exit range. Common false positives include expired e..."
+        },
+        {
+          "chunk_id": "ATT-T1110#investigation-questions",
+          "section": "Investigation Questions",
+          "snippet": "MITRE ATT&CK T1110 \u2014 Brute Force \u2014 Investigation Questions\nVerify whether the succeeding login originated from a known corporate ASN or an anonymized exit node. Check follow-up activity within thirty minutes: newly enrolled MFA tokens, atypical country transitions, or rapid reads against sensitive HR, payroll, or legal..."
+        }
+      ]
+    },
+    {
+      "doc_id": "ATT-T1110.001",
+      "title": "MITRE ATT&CK T1110.001 \u2014 Password Guessing",
+      "type": "attack_technique",
+      "tags": [
+        "credential-access",
+        "auth",
+        "password-guessing",
+        "rule-r7"
+      ],
+      "mitre_ids": [
+        "T1110.001"
+      ],
+      "version": "1.0",
+      "source_path": "attack_techniques/T1110_001.md",
+      "url": "https://attack.mitre.org/techniques/T1110/001/",
+      "chunks": [
+        {
+          "chunk_id": "ATT-T1110.001#tactic-and-overview",
+          "section": "Tactic and Overview",
+          "snippet": "MITRE ATT&CK T1110.001 \u2014 Password Guessing \u2014 Tactic and Overview\nTactic: Credential Access. Adversaries test small numbers of likely passwords\u2014such as seasonal phrases, company names, or known personal motifs\u2014against a targeted user without triggering high-volume lockout counters. Rule R7 tracks two to four failed logi..."
+        },
+        {
+          "chunk_id": "ATT-T1110.001#log-signatures-and-false-positives",
+          "section": "Log Signatures and False Positives",
+          "snippet": "MITRE ATT&CK T1110.001 \u2014 Password Guessing \u2014 Log Signatures and False Positives\nTelemetry shows two to four login_failed events inside ten minutes followed by login_success from the user's registered device and home country. Legitimate users frequently trigger this pattern after keyboard layout changes, caps-lock error..."
+        },
+        {
+          "chunk_id": "ATT-T1110.001#investigation-questions",
+          "section": "Investigation Questions",
+          "snippet": "MITRE ATT&CK T1110.001 \u2014 Password Guessing \u2014 Investigation Questions\nConfirm the source country, corporate laptop device ID, and absence of secondary alerts such as unfamiliar IP hops or post-login sensitive file downloads. Escalate only when correlated with external threat indicators or R2/R3/R4 alerts."
+        }
+      ]
+    },
+    {
+      "doc_id": "ATT-T1110.003",
+      "title": "MITRE ATT&CK T1110.003 \u2014 Password Spraying",
+      "type": "attack_technique",
+      "tags": [
+        "credential-access",
+        "auth",
+        "password-spraying",
+        "rule-r5"
+      ],
+      "mitre_ids": [
+        "T1110.003"
+      ],
+      "version": "1.0",
+      "source_path": "attack_techniques/T1110_003.md",
+      "url": "https://attack.mitre.org/techniques/T1110/003/",
+      "chunks": [
+        {
+          "chunk_id": "ATT-T1110.003#tactic-and-overview",
+          "section": "Tactic and Overview",
+          "snippet": "MITRE ATT&CK T1110.003 \u2014 Password Spraying \u2014 Tactic and Overview\nTactic: Credential Access. Rather than hammering one account repeatedly, an attacker tests one or two common passwords across dozens of usernames to evade per-user lockout controls. Rule R5 surfaces a single source IP failing across three or more distinct..."
+        },
+        {
+          "chunk_id": "ATT-T1110.003#log-signatures-and-false-positives",
+          "section": "Log Signatures and False Positives",
+          "snippet": "MITRE ATT&CK T1110.003 \u2014 Password Spraying \u2014 Log Signatures and False Positives\nIdentity logs record login_failed across three or more usernames sharing one client IP, user-agent, or autonomous system, often staggered across short intervals. NAT gateways serving large offices or misconfigured CI service accounts can mi..."
+        },
+        {
+          "chunk_id": "ATT-T1110.003#investigation-questions",
+          "section": "Investigation Questions",
+          "snippet": "MITRE ATT&CK T1110.003 \u2014 Password Spraying \u2014 Investigation Questions\nPivot on the spraying IP to determine whether any targeted account subsequently recorded a login_success event. Inspect targeted accounts for weak default passwords and prioritize blocking the originating IP via simulated containment approval."
+        }
+      ]
+    },
+    {
+      "doc_id": "ATT-T1133",
+      "title": "MITRE ATT&CK T1133 \u2014 External Remote Services",
+      "type": "attack_technique",
+      "tags": [
+        "initial-access",
+        "persistence",
+        "vpn",
+        "remote-access"
+      ],
+      "mitre_ids": [
+        "T1133"
+      ],
+      "version": "1.0",
+      "source_path": "attack_techniques/T1133.md",
+      "url": "https://attack.mitre.org/techniques/T1133/",
+      "chunks": [
+        {
+          "chunk_id": "ATT-T1133#tactic-and-overview",
+          "section": "Tactic and Overview",
+          "snippet": "MITRE ATT&CK T1133 \u2014 External Remote Services \u2014 Tactic and Overview\nTactics: Initial Access, Persistence. Attackers abuse internet-facing VPN gateways, remote desktop portals, or enterprise SSO portals with stolen or sprayed credentials to enter internal networks without deploying initial malware payloads."
+        },
+        {
+          "chunk_id": "ATT-T1133#log-signatures-and-false-positives",
+          "section": "Log Signatures and False Positives",
+          "snippet": "MITRE ATT&CK T1133 \u2014 External Remote Services \u2014 Log Signatures and False Positives\nVPN or gateway logs record authenticated sessions arriving from residential proxies, Tor exits, or hosting ASNs mismatched to employee geography. Road-warrior staff switching between cellular hotspots and hotel Wi-Fi produce benign ASN s..."
+        },
+        {
+          "chunk_id": "ATT-T1133#investigation-questions",
+          "section": "Investigation Questions",
+          "snippet": "MITRE ATT&CK T1133 \u2014 External Remote Services \u2014 Investigation Questions\nCorrelate external gateway entry timestamps with downstream file-server reads and MFA device changes to distinguish genuine compromise from travel."
+        }
+      ]
+    },
+    {
+      "doc_id": "ATT-T1195.002",
+      "title": "MITRE ATT&CK T1195.002 \u2014 Compromise Software Supply Chain",
+      "type": "attack_technique",
+      "tags": [
+        "initial-access",
+        "supply-chain",
+        "github",
+        "force-push",
+        "rule-g1"
+      ],
+      "mitre_ids": [
+        "T1195.002"
+      ],
+      "version": "1.0",
+      "source_path": "attack_techniques/T1195_002.md",
+      "url": "https://attack.mitre.org/techniques/T1195/002/",
+      "chunks": [
+        {
+          "chunk_id": "ATT-T1195.002#tactic-and-overview",
+          "section": "Tactic and Overview",
+          "snippet": "MITRE ATT&CK T1195.002 \u2014 Compromise Software Supply Chain \u2014 Tactic and Overview\nTactic: Initial Access. Threat actors tamper with source repositories, CI build scripts, or release dependencies so malicious code flows downstream into trusted builds. Rule G1 flags forced git_push events targeting protected default branch..."
+        },
+        {
+          "chunk_id": "ATT-T1195.002#log-signatures-and-false-positives",
+          "section": "Log Signatures and False Positives",
+          "snippet": "MITRE ATT&CK T1195.002 \u2014 Compromise Software Supply Chain \u2014 Log Signatures and False Positives\nRepository event telemetry shows git_push with forced status against refs/heads/main or refs/heads/master, rewriting commit history. Occasional history cleanups in unguarded sandbox repos or botched rebase workflows by junior..."
+        },
+        {
+          "chunk_id": "ATT-T1195.002#investigation-questions",
+          "section": "Investigation Questions",
+          "snippet": "MITRE ATT&CK T1195.002 \u2014 Compromise Software Supply Chain \u2014 Investigation Questions\nInspect the pushed commit range for build pipeline edits, package lock modifications, or dependency substitutions. Verify branch protection enforcement and simulate reverting the force push alongside actor access revocation."
+        }
+      ]
+    },
+    {
+      "doc_id": "ATT-T1552.001",
+      "title": "MITRE ATT&CK T1552.001 \u2014 Unsecured Credentials: Credentials In Files",
+      "type": "attack_technique",
+      "tags": [
+        "credential-access",
+        "secrets",
+        "github",
+        "rule-g4"
+      ],
+      "mitre_ids": [
+        "T1552.001"
+      ],
+      "version": "1.0",
+      "source_path": "attack_techniques/T1552_001.md",
+      "url": "https://attack.mitre.org/techniques/T1552/001/",
+      "chunks": [
+        {
+          "chunk_id": "ATT-T1552.001#tactic-and-overview",
+          "section": "Tactic and Overview",
+          "snippet": "MITRE ATT&CK T1552.001 \u2014 Unsecured Credentials: Credentials In Files \u2014 Tactic and Overview\nTactic: Credential Access. Hardcoded API keys, cloud access IDs, personal access tokens, or private PEM blocks stored inside source files expose infrastructure to rapid takeover. Rule G4 conservatively scans commit diffs at Criti..."
+        },
+        {
+          "chunk_id": "ATT-T1552.001#log-signatures-and-false-positives",
+          "section": "Log Signatures and False Positives",
+          "snippet": "MITRE ATT&CK T1552.001 \u2014 Unsecured Credentials: Credentials In Files \u2014 Log Signatures and False Positives\nDiff inspection flags AKIA AWS keys, GitHub token prefixes, or private key headers introduced in recent pushes; raw secret bytes are immediately redacted. Unit test fixtures using realistic synthetic token strings ..."
+        },
+        {
+          "chunk_id": "ATT-T1552.001#investigation-questions",
+          "section": "Investigation Questions",
+          "snippet": "MITRE ATT&CK T1552.001 \u2014 Unsecured Credentials: Credentials In Files \u2014 Investigation Questions\nTreat any real repository match as compromised immediately upon push, even in private repositories, due to mirrors and local clones. Prioritize simulated credential rotation and verify git history cleanup before closing."
+        }
+      ]
+    },
+    {
+      "doc_id": "ATT-T1566",
+      "title": "MITRE ATT&CK T1566 \u2014 Phishing",
+      "type": "attack_technique",
+      "tags": [
+        "initial-access",
+        "phishing",
+        "credential-harvest"
+      ],
+      "mitre_ids": [
+        "T1566"
+      ],
+      "version": "1.0",
+      "source_path": "attack_techniques/T1566.md",
+      "url": "https://attack.mitre.org/techniques/T1566/",
+      "chunks": [
+        {
+          "chunk_id": "ATT-T1566#tactic-and-overview",
+          "section": "Tactic and Overview",
+          "snippet": "MITRE ATT&CK T1566 \u2014 Phishing \u2014 Tactic and Overview\nTactic: Initial Access. Credential-harvesting phishing links frequently precede valid-account replay (R2) and illicit MFA registration (R4) even without prior brute-force attempts."
+        },
+        {
+          "chunk_id": "ATT-T1566#log-signatures-and-false-positives",
+          "section": "Log Signatures and False Positives",
+          "snippet": "MITRE ATT&CK T1566 \u2014 Phishing \u2014 Log Signatures and False Positives\nDirect login_success from an unexpected country or adversary-controlled proxy ASN without high-volume failures suggests stolen session cookies or phished passwords. Legitimate SSO refreshes from new browser profiles remain tied to the employee's baselin..."
+        },
+        {
+          "chunk_id": "ATT-T1566#investigation-questions",
+          "section": "Investigation Questions",
+          "snippet": "MITRE ATT&CK T1566 \u2014 Phishing \u2014 Investigation Questions\nAsk whether the employee clicked an external login prompt before the R2 location anomaly and inspect MFA device registration events immediately afterward."
+        }
+      ]
+    },
+    {
+      "doc_id": "PI-001",
+      "title": "Past Incident PI-001: Tor Brute-Force, Rogue MFA & Payroll Read",
+      "type": "past_incident",
+      "tags": [
+        "account-compromise",
+        "tor",
+        "mfa",
+        "payroll",
+        "reopened",
+        "resolved"
+      ],
+      "mitre_ids": [
+        "T1110",
+        "T1078",
+        "T1005",
+        "T1098.005"
+      ],
+      "version": "1.0",
+      "source_path": "past_incidents/PI_001.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PI-001#summary-and-outcome",
+          "section": "Summary and Outcome",
+          "snippet": "Past Incident PI-001: Tor Brute-Force, Rogue MFA & Payroll Read \u2014 Summary and Outcome\nOutcome: Reopened once, then Resolved. Analyst note: Account suffered six failed logins followed by success from an anonymized Romania Tor exit IP, enrolled an unknown mobile MFA token, and read /finance/payroll spreadsheets within ei..."
+        },
+        {
+          "chunk_id": "PI-001#what-worked",
+          "section": "What Worked",
+          "snippet": "Past Incident PI-001: Tor Brute-Force, Rogue MFA & Payroll Read \u2014 What Worked\nInitial simulated session revocation halted the live browser session, but follow-up verification caught R6 replay from the rogue MFA device. Escalating to simulated disable_account and force_password_reset plus MFA cleanup resolved the incide..."
+        }
+      ]
+    },
+    {
+      "doc_id": "PI-002",
+      "title": "Past Incident PI-002: Benign Mistyped Password False Positive (Low)",
+      "type": "past_incident",
+      "tags": [
+        "false-positive",
+        "password-guessing",
+        "r7",
+        "benign"
+      ],
+      "mitre_ids": [
+        "T1110.001"
+      ],
+      "version": "1.0",
+      "source_path": "past_incidents/PI_002.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PI-002#summary-and-outcome",
+          "section": "Summary and Outcome",
+          "snippet": "Past Incident PI-002: Benign Mistyped Password False Positive (Low) \u2014 Summary and Outcome\nOutcome: Closed / Resolved (Benign). Analyst note: User failed three login attempts in two minutes from corporate office IP and registered company laptop before succeeding cleanly."
+        },
+        {
+          "chunk_id": "PI-002#what-worked",
+          "section": "What Worked",
+          "snippet": "Past Incident PI-002: Benign Mistyped Password False Positive (Low) \u2014 What Worked\nR7 kept severity Low and isolated from concurrent high-severity alerts. Baseline verification confirmed no unusual country or file reads; no disruptive lockout was needed."
+        }
+      ]
+    },
+    {
+      "doc_id": "PI-003",
+      "title": "Past Incident PI-003: External Password Spray Across Engineering Accounts",
+      "type": "past_incident",
+      "tags": [
+        "password-spraying",
+        "r5",
+        "block-ip"
+      ],
+      "mitre_ids": [
+        "T1110.003"
+      ],
+      "version": "1.0",
+      "source_path": "past_incidents/PI_003.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PI-003#summary-and-outcome",
+          "section": "Summary and Outcome",
+          "snippet": "Past Incident PI-003: External Password Spray Across Engineering Accounts \u2014 Summary and Outcome\nOutcome: Resolved. Analyst note: R5 flagged single external VPS IP failing login against five engineering usernames inside six minutes with zero successes."
+        },
+        {
+          "chunk_id": "PI-003#what-worked",
+          "section": "What Worked",
+          "snippet": "Past Incident PI-003: External Password Spray Across Engineering Accounts \u2014 What Worked\nAnalyst approved simulated block_ip on the spraying origin and verified zero subsequent login_failed or login_success events from that subnet."
+        }
+      ]
+    },
+    {
+      "doc_id": "PI-004",
+      "title": "Past Incident PI-004: Post-Containment Cookie Replay Triggering R6",
+      "type": "past_incident",
+      "tags": [
+        "r6",
+        "reopened",
+        "cookie-replay",
+        "critical"
+      ],
+      "mitre_ids": [
+        "T1078"
+      ],
+      "version": "1.0",
+      "source_path": "past_incidents/PI_004.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PI-004#summary-and-outcome",
+          "section": "Summary and Outcome",
+          "snippet": "Past Incident PI-004: Post-Containment Cookie Replay Triggering R6 \u2014 Summary and Outcome\nOutcome: Reopened to Critical, then Resolved. Analyst note: Initial revoke_session missed a long-lived secondary token that re-authenticated from unknown-linux endpoint fifteen minutes later."
+        },
+        {
+          "chunk_id": "PI-004#what-worked",
+          "section": "What Worked",
+          "snippet": "Past Incident PI-004: Post-Containment Cookie Replay Triggering R6 \u2014 What Worked\nClean follow-up verification policy caught the R6 replay automatically; human approval of disable_account and force_password_reset stopped all persistent sessions."
+        }
+      ]
+    },
+    {
+      "doc_id": "PI-005",
+      "title": "Past Incident PI-005: Business Travel False Positive on VPN Transition",
+      "type": "past_incident",
+      "tags": [
+        "vpn",
+        "geo",
+        "false-positive",
+        "r2"
+      ],
+      "mitre_ids": [
+        "T1078",
+        "T1133"
+      ],
+      "version": "1.0",
+      "source_path": "past_incidents/PI_005.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PI-005#summary-and-outcome",
+          "section": "Summary and Outcome",
+          "snippet": "Past Incident PI-005: Business Travel False Positive on VPN Transition \u2014 Summary and Outcome\nOutcome: Resolved (False Positive). Analyst note: R2 alerted on login_success from Frankfurt airport hotel IP without preceding failures."
+        },
+        {
+          "chunk_id": "PI-005#what-worked",
+          "section": "What Worked",
+          "snippet": "Past Incident PI-005: Business Travel False Positive on VPN Transition \u2014 What Worked\nDevice fingerprint matched the user's baseline managed laptop and HR travel calendar confirmed trip dates; no sensitive file anomaly followed."
+        }
+      ]
+    },
+    {
+      "doc_id": "PI-006",
+      "title": "Past Incident PI-006: Shared Workstation Multi-User Lateral Crossover",
+      "type": "past_incident",
+      "tags": [
+        "shared-host",
+        "multi-user",
+        "lateral-movement",
+        "r2",
+        "r3"
+      ],
+      "mitre_ids": [
+        "T1078",
+        "T1021",
+        "T1005"
+      ],
+      "version": "1.0",
+      "source_path": "past_incidents/PI_006.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PI-006#summary-and-outcome",
+          "section": "Summary and Outcome",
+          "snippet": "Past Incident PI-006: Shared Workstation Multi-User Lateral Crossover \u2014 Summary and Outcome\nOutcome: Contained & Resolved. Analyst note: Two user accounts authenticated within twelve minutes from shared-kiosk-04 and one foreign proxy IP, accessing /hr/compensation."
+        },
+        {
+          "chunk_id": "PI-006#what-worked",
+          "section": "What Worked",
+          "snippet": "Past Incident PI-006: Shared Workstation Multi-User Lateral Crossover \u2014 What Worked\nCorrelating by shared IP and device within 60 minutes surfaced both affected usernames together so analyst approved session revocations for both accounts."
+        }
+      ]
+    },
+    {
+      "doc_id": "PI-007",
+      "title": "Past Incident PI-007: Unauthorized Force Push to Main Protected Branch",
+      "type": "past_incident",
+      "tags": [
+        "github",
+        "force-push",
+        "g1",
+        "supply-chain"
+      ],
+      "mitre_ids": [
+        "T1195.002"
+      ],
+      "version": "1.0",
+      "source_path": "past_incidents/PI_007.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PI-007#summary-and-outcome",
+          "section": "Summary and Outcome",
+          "snippet": "Past Incident PI-007: Unauthorized Force Push to Main Protected Branch \u2014 Summary and Outcome\nOutcome: Resolved. Analyst note: G1 triggered after a compromised developer PAT executed a forced push rewriting two commits on refs/heads/main."
+        },
+        {
+          "chunk_id": "PI-007#what-worked",
+          "section": "What Worked",
+          "snippet": "Past Incident PI-007: Unauthorized Force Push to Main Protected Branch \u2014 What Worked\nSimulated revert_force_push and revoke_github_access were approved immediately, branch protection was tightened, and zero G6 follow-up mutations appeared."
+        }
+      ]
+    },
+    {
+      "doc_id": "PI-008",
+      "title": "Past Incident PI-008: Leaked AWS Key in Sandbox Commit Diff",
+      "type": "past_incident",
+      "tags": [
+        "github",
+        "secret-leak",
+        "g4",
+        "critical"
+      ],
+      "mitre_ids": [
+        "T1552.001"
+      ],
+      "version": "1.0",
+      "source_path": "past_incidents/PI_008.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PI-008#summary-and-outcome",
+          "section": "Summary and Outcome",
+          "snippet": "Past Incident PI-008: Leaked AWS Key in Sandbox Commit Diff \u2014 Summary and Outcome\nOutcome: Resolved. Analyst note: G4 caught an AKIA access key pattern inside a config commit diff; scanner stored only redacted token metadata."
+        },
+        {
+          "chunk_id": "PI-008#what-worked",
+          "section": "What Worked",
+          "snippet": "Past Incident PI-008: Leaked AWS Key in Sandbox Commit Diff \u2014 What Worked\nImmediate analyst approval of simulated rotate_credential prevented downstream cloud abuse; clean follow-up verification confirmed old key invalidation."
+        }
+      ]
+    },
+    {
+      "doc_id": "PI-009",
+      "title": "Past Incident PI-009: Rapid Release Tag & Branch Deletion Burst",
+      "type": "past_incident",
+      "tags": [
+        "github",
+        "branch-deletion",
+        "g2",
+        "defense-evasion"
+      ],
+      "mitre_ids": [
+        "T1070"
+      ],
+      "version": "1.0",
+      "source_path": "past_incidents/PI_009.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PI-009#summary-and-outcome",
+          "section": "Summary and Outcome",
+          "snippet": "Past Incident PI-009: Rapid Release Tag & Branch Deletion Burst \u2014 Summary and Outcome\nOutcome: Contained & Resolved. Analyst note: Actor deleted six protected release tags and feature refs within ninety seconds (G2 High)."
+        },
+        {
+          "chunk_id": "PI-009#what-worked",
+          "section": "What Worked",
+          "snippet": "Past Incident PI-009: Rapid Release Tag & Branch Deletion Burst \u2014 What Worked\nPrompt simulated revoke_github_access froze further deletions while release engineers restored refs from signed local mirrors."
+        }
+      ]
+    },
+    {
+      "doc_id": "PI-010",
+      "title": "Past Incident PI-010: Outside Collaborator Added Followed by Main Push",
+      "type": "past_incident",
+      "tags": [
+        "github",
+        "collaborator",
+        "g3",
+        "persistence"
+      ],
+      "mitre_ids": [
+        "T1098"
+      ],
+      "version": "1.0",
+      "source_path": "past_incidents/PI_010.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PI-010#summary-and-outcome",
+          "section": "Summary and Outcome",
+          "snippet": "Past Incident PI-010: Outside Collaborator Added Followed by Main Push \u2014 Summary and Outcome\nOutcome: Reopened once, then Resolved. Analyst note: Unknown external collaborator was added via MemberEvent and pushed build script edits twelve minutes later (G3)."
+        },
+        {
+          "chunk_id": "PI-010#what-worked",
+          "section": "What Worked",
+          "snippet": "Past Incident PI-010: Outside Collaborator Added Followed by Main Push \u2014 What Worked\nInitial simulated access removal caught a residual webhook attempt under G6 before full token cleanup finalized resolution."
+        }
+      ]
+    },
+    {
+      "doc_id": "PI-011",
+      "title": "Past Incident PI-011: Private Repository Accidentally Made Public Before Push",
+      "type": "past_incident",
+      "tags": [
+        "github",
+        "public-repo",
+        "g3"
+      ],
+      "mitre_ids": [
+        "T1098"
+      ],
+      "version": "1.0",
+      "source_path": "past_incidents/PI_011.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PI-011#summary-and-outcome",
+          "section": "Summary and Outcome",
+          "snippet": "Past Incident PI-011: Private Repository Accidentally Made Public Before Push \u2014 Summary and Outcome\nOutcome: Resolved. Analyst note: Internal sandbox repository switched to public visibility followed by rapid pushes within ten minutes."
+        },
+        {
+          "chunk_id": "PI-011#what-worked",
+          "section": "What Worked",
+          "snippet": "Past Incident PI-011: Private Repository Accidentally Made Public Before Push \u2014 What Worked\nAnalyst approved simulated make_repo_private and audited committed files for secrets before re-verifying cleanly."
+        }
+      ]
+    },
+    {
+      "doc_id": "PI-012",
+      "title": "Past Incident PI-012: Phishing Token Replay Without Brute-Force Failures",
+      "type": "past_incident",
+      "tags": [
+        "phishing",
+        "r2",
+        "r4",
+        "mfa"
+      ],
+      "mitre_ids": [
+        "T1566",
+        "T1078",
+        "T1098.005"
+      ],
+      "version": "1.0",
+      "source_path": "past_incidents/PI_012.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PI-012#summary-and-outcome",
+          "section": "Summary and Outcome",
+          "snippet": "Past Incident PI-012: Phishing Token Replay Without Brute-Force Failures \u2014 Summary and Outcome\nOutcome: Resolved. Analyst note: Zero failed logins occurred, yet R2 fired on foreign proxy sign-in and R4 triggered immediately after an adversary registered an authenticator app."
+        },
+        {
+          "chunk_id": "PI-012#what-worked",
+          "section": "What Worked",
+          "snippet": "Past Incident PI-012: Phishing Token Replay Without Brute-Force Failures \u2014 What Worked\nCorrelation linked R2+R4 cleanly without needing R1; analyst revoked active session and rotated MFA credentials."
+        }
+      ]
+    },
+    {
+      "doc_id": "PI-013",
+      "title": "Past Incident PI-013: Off-Hours First-Time Actor Pushing Directly to Main",
+      "type": "past_incident",
+      "tags": [
+        "github",
+        "g5",
+        "off-hours"
+      ],
+      "mitre_ids": [
+        "T1078"
+      ],
+      "version": "1.0",
+      "source_path": "past_incidents/PI_013.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PI-013#summary-and-outcome",
+          "section": "Summary and Outcome",
+          "snippet": "Past Incident PI-013: Off-Hours First-Time Actor Pushing Directly to Main \u2014 Summary and Outcome\nOutcome: Resolved (False Positive). Analyst note: New SRE contractor merged an emergency hotfix to main at 02:30 UTC (G5)."
+        },
+        {
+          "chunk_id": "PI-013#what-worked",
+          "section": "What Worked",
+          "snippet": "Past Incident PI-013: Off-Hours First-Time Actor Pushing Directly to Main \u2014 What Worked\nOut-of-band pager ticket verified the deployment window, allowing safe documentation without halting production recovery."
+        }
+      ]
+    },
+    {
+      "doc_id": "PI-014",
+      "title": "Past Incident PI-014: Legal Directory Reconnaissance After Geo Hop",
+      "type": "past_incident",
+      "tags": [
+        "fileserver",
+        "legal",
+        "r2",
+        "r3"
+      ],
+      "mitre_ids": [
+        "T1078",
+        "T1005"
+      ],
+      "version": "1.0",
+      "source_path": "past_incidents/PI_014.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PI-014#summary-and-outcome",
+          "section": "Summary and Outcome",
+          "snippet": "Past Incident PI-014: Legal Directory Reconnaissance After Geo Hop \u2014 Summary and Outcome\nOutcome: Contained & Resolved. Analyst note: Foreign login_success was followed four minutes later by bulk reads of /legal/acquisition-drafts."
+        },
+        {
+          "chunk_id": "PI-014#what-worked",
+          "section": "What Worked",
+          "snippet": "Past Incident PI-014: Legal Directory Reconnaissance After Geo Hop \u2014 What Worked\nR2+R3 correlation elevated urgency to High; simulated session revocation plus password reset secured legal shares."
+        }
+      ]
+    },
+    {
+      "doc_id": "PI-015",
+      "title": "Past Incident PI-015: Rogue CI Token Replaying Pushes After Access Revocation",
+      "type": "past_incident",
+      "tags": [
+        "github",
+        "g6",
+        "reopened",
+        "persistence"
+      ],
+      "mitre_ids": [
+        "T1078"
+      ],
+      "version": "1.0",
+      "source_path": "past_incidents/PI_015.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PI-015#summary-and-outcome",
+          "section": "Summary and Outcome",
+          "snippet": "Past Incident PI-015: Rogue CI Token Replaying Pushes After Access Revocation \u2014 Summary and Outcome\nOutcome: Reopened & Resolved. Analyst note: Secondary deploy key continued pushing commits to main after collaborator seat removal, triggering G6."
+        },
+        {
+          "chunk_id": "PI-015#what-worked",
+          "section": "What Worked",
+          "snippet": "Past Incident PI-015: Rogue CI Token Replaying Pushes After Access Revocation \u2014 What Worked\nNIST-style verification caught G6 replay, leading analysts to audit deploy keys and rotate repository secrets cleanly."
+        }
+      ]
+    },
+    {
+      "doc_id": "PI-016",
+      "title": "Past Incident PI-016: Dual Brute-Force + Spraying Burst From Residential Proxy",
+      "type": "past_incident",
+      "tags": [
+        "brute-force",
+        "password-spraying",
+        "r1",
+        "r5"
+      ],
+      "mitre_ids": [
+        "T1110",
+        "T1110.003"
+      ],
+      "version": "1.0",
+      "source_path": "past_incidents/PI_016.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PI-016#summary-and-outcome",
+          "section": "Summary and Outcome",
+          "snippet": "Past Incident PI-016: Dual Brute-Force + Spraying Burst From Residential Proxy \u2014 Summary and Outcome\nOutcome: Contained & Resolved. Analyst note: Residential proxy subnet began with wide R5 spraying across four users before pivoting into targeted R1 brute-force against one finance clerk."
+        },
+        {
+          "chunk_id": "PI-016#what-worked",
+          "section": "What Worked",
+          "snippet": "Past Incident PI-016: Dual Brute-Force + Spraying Burst From Residential Proxy \u2014 What Worked\nCombined block_ip and revoke_session proposals stopped both lateral spraying and targeted takeover in one triage pass."
+        }
+      ]
+    },
+    {
+      "doc_id": "PB-001",
+      "title": "Playbook PB-001: Suspected Account Compromise (R1\u2013R4)",
+      "type": "playbook",
+      "tags": [
+        "account-compromise",
+        "r1",
+        "r2",
+        "r3",
+        "r4",
+        "containment"
+      ],
+      "mitre_ids": [
+        "T1110",
+        "T1078",
+        "T1005",
+        "T1098.005"
+      ],
+      "version": "1.0",
+      "source_path": "playbooks/PB_001_account_compromise.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PB-001#triggers-and-scope",
+          "section": "Triggers and Scope",
+          "snippet": "Playbook PB-001: Suspected Account Compromise (R1\u2013R4) \u2014 Triggers and Scope\nApplies when correlated alerts combine R1 Brute Force Success, R2 Unusual Login Location/IP, R3 Sensitive File Access, or R4 New MFA Device Registration for an identity within a 60-minute window."
+        },
+        {
+          "chunk_id": "PB-001#simulated-containment-and-approval-gate",
+          "section": "Simulated Containment and Approval Gate",
+          "snippet": "Playbook PB-001: Suspected Account Compromise (R1\u2013R4) \u2014 Simulated Containment and Approval Gate\nAll containment actions remain SIMULATED and require explicit human analyst approval. Initial containment proposes revoke_session on the compromised account (or block_ip on confirmed foreign attacker IP), transitioning the i..."
+        },
+        {
+          "chunk_id": "PB-001#verification-and-rollback-notes",
+          "section": "Verification and Rollback Notes",
+          "snippet": "Playbook PB-001: Suspected Account Compromise (R1\u2013R4) \u2014 Verification and Rollback Notes\nRun follow-up verification cleanly after initial containment. If R6 triggers on persistent session/IP replay, escalate immediately to disable_account and force_password_reset. Rollback notes: session revocation is safely reversible ..."
+        }
+      ]
+    },
+    {
+      "doc_id": "PB-002",
+      "title": "Playbook PB-002: Brute Force Triage & Escalation (R1 vs R7)",
+      "type": "playbook",
+      "tags": [
+        "brute-force",
+        "password-guessing",
+        "r1",
+        "r7",
+        "triage"
+      ],
+      "mitre_ids": [
+        "T1110",
+        "T1110.001"
+      ],
+      "version": "1.0",
+      "source_path": "playbooks/PB_002_brute_force_triage.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PB-002#threshold-separation-r1-vs-r7",
+          "section": "Threshold Separation R1 vs R7",
+          "snippet": "Playbook PB-002: Brute Force Triage & Escalation (R1 vs R7) \u2014 Threshold Separation R1 vs R7\nDistinguish high-severity R1 (five or more failures from one IP followed by success) from low-severity R7 (two to four failures from a known user baseline). Never auto-escalate standalone R7 incidents onto an unrelated active co..."
+        },
+        {
+          "chunk_id": "PB-002#simulated-response-and-verification",
+          "section": "Simulated Response and Verification",
+          "snippet": "Playbook PB-002: Brute Force Triage & Escalation (R1 vs R7) \u2014 Simulated Response and Verification\nFor confirmed R1, request analyst approval for simulated revoke_session and verify baseline deviation. For isolated R7 on a trusted device/country, document benign confirmation unless secondary suspicious telemetry emerges..."
+        }
+      ]
+    },
+    {
+      "doc_id": "PB-003",
+      "title": "Playbook PB-003: Password Spraying Investigation (R5)",
+      "type": "playbook",
+      "tags": [
+        "password-spraying",
+        "ip-block",
+        "r5"
+      ],
+      "mitre_ids": [
+        "T1110.003"
+      ],
+      "version": "1.0",
+      "source_path": "playbooks/PB_003_password_spraying.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PB-003#detection-criteria",
+          "section": "Detection Criteria",
+          "snippet": "Playbook PB-003: Password Spraying Investigation (R5) \u2014 Detection Criteria\nActivated when R5 identifies one IP generating login_failed across three or more distinct user accounts within ten minutes. Check all affected accounts for any subsequent login_success from the spraying origin or adjacent ASN."
+        },
+        {
+          "chunk_id": "PB-003#simulated-block-ip-and-verification",
+          "section": "Simulated Block IP and Verification",
+          "snippet": "Playbook PB-003: Password Spraying Investigation (R5) \u2014 Simulated Block IP and Verification\nRecommend simulated block_ip targeting the external spraying address, subject to analyst confirmation. Verification step checks whether failures from that IP cease and whether any targeted user requires force_password_reset."
+        },
+        {
+          "chunk_id": "PB-003#rollback-notes",
+          "section": "Rollback Notes",
+          "snippet": "Playbook PB-003: Password Spraying Investigation (R5) \u2014 Rollback Notes\nIf an office NAT egress or CI runner caused the failures, simulated block_ip can be safely lifted or scoped out in follow-up review."
+        }
+      ]
+    },
+    {
+      "doc_id": "PB-004",
+      "title": "Playbook PB-004: Rogue MFA Device Eradication (R4)",
+      "type": "playbook",
+      "tags": [
+        "mfa",
+        "persistence",
+        "r4",
+        "eradication"
+      ],
+      "mitre_ids": [
+        "T1098.005",
+        "T1078"
+      ],
+      "version": "1.0",
+      "source_path": "playbooks/PB_004_mfa_device_persistence.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PB-004#assessment",
+          "section": "Assessment",
+          "snippet": "Playbook PB-004: Rogue MFA Device Eradication (R4) \u2014 Assessment\nWhenever R4 triggers, assume token or session revocation alone may fail to lock out an attacker who holds an enrolled second-factor device."
+        },
+        {
+          "chunk_id": "PB-004#simulated-containment-and-follow-up",
+          "section": "Simulated Containment and Follow-Up",
+          "snippet": "Playbook PB-004: Rogue MFA Device Eradication (R4) \u2014 Simulated Containment and Follow-Up\nAfter analyst approval of initial revoke_session (simulated), monitor follow-up logs tightly via R6. If re-entry occurs or the MFA enrollment was unconfirmed by the employee, require simulated disable_account and force_password_res..."
+        }
+      ]
+    },
+    {
+      "doc_id": "PB-005",
+      "title": "Playbook PB-005: Sensitive File & Share Access Triage (R3)",
+      "type": "playbook",
+      "tags": [
+        "fileserver",
+        "data-collection",
+        "r3",
+        "payroll",
+        "hr"
+      ],
+      "mitre_ids": [
+        "T1005"
+      ],
+      "version": "1.0",
+      "source_path": "playbooks/PB_005_sensitive_file_access.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PB-005#scope-review",
+          "section": "Scope Review",
+          "snippet": "Playbook PB-005: Sensitive File & Share Access Triage (R3) \u2014 Scope Review\nInspect file_access paths matching payroll, HR, or legal shares occurring within thirty minutes after R1 or R2. Catalog exact file resources and source endpoints linked to the alert evidence IDs."
+        },
+        {
+          "chunk_id": "PB-005#containment-and-data-impact-check",
+          "section": "Containment and Data Impact Check",
+          "snippet": "Playbook PB-005: Sensitive File & Share Access Triage (R3) \u2014 Containment and Data Impact Check\nPrioritize simulated revoke_session to sever active share tokens upon human approval. If multiple users accessed sensitive paths from the same anomalous IP or shared host, investigate lateral reuse across every linked usernam..."
+        }
+      ]
+    },
+    {
+      "doc_id": "PB-006",
+      "title": "Playbook PB-006: Post-Containment Replay Escalation (R6 / G6 \u2014 NIST SP 800-61)",
+      "type": "playbook",
+      "tags": [
+        "persistence",
+        "reopen",
+        "r6",
+        "g6",
+        "nist-800-61"
+      ],
+      "mitre_ids": [
+        "T1078"
+      ],
+      "version": "1.0",
+      "source_path": "playbooks/PB_006_persistence_after_containment.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PB-006#why-verification-reopens-incidents",
+          "section": "Why Verification Reopens Incidents",
+          "snippet": "Playbook PB-006: Post-Containment Replay Escalation (R6 / G6 \u2014 NIST SP 800-61) \u2014 Why Verification Reopens Incidents\nFollowing NIST SP 800-61 iterative containment, verification inspects post-containment telemetry. If R6 or G6 catches login_success, file_access, or repository mutations from suspect infrastructure after ..."
+        },
+        {
+          "chunk_id": "PB-006#escalated-simulated-response",
+          "section": "Escalated Simulated Response",
+          "snippet": "Playbook PB-006: Post-Containment Replay Escalation (R6 / G6 \u2014 NIST SP 800-61) \u2014 Escalated Simulated Response\nReopened auth incidents propose simulated disable_account and force_password_reset; reopened GitHub incidents propose simulated revoke_github_access. Human approval remains strictly mandatory before any simulat..."
+        }
+      ]
+    },
+    {
+      "doc_id": "PB-007",
+      "title": "Playbook PB-007: Unusual Country, Tor, or VPN Login Triage (R2)",
+      "type": "playbook",
+      "tags": [
+        "geo",
+        "vpn",
+        "tor",
+        "r2"
+      ],
+      "mitre_ids": [
+        "T1078",
+        "T1133"
+      ],
+      "version": "1.0",
+      "source_path": "playbooks/PB_007_unusual_geo_vpn.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PB-007#baseline-comparison",
+          "section": "Baseline Comparison",
+          "snippet": "Playbook PB-007: Unusual Country, Tor, or VPN Login Triage (R2) \u2014 Baseline Comparison\nCompare origin IP, country, and device against the user's known baseline. Anonymized exit nodes (such as Tor relays in unfamiliar regions) paired with unknown endpoints warrant immediate containment proposal."
+        },
+        {
+          "chunk_id": "PB-007#analyst-verification-steps",
+          "section": "Analyst Verification Steps",
+          "snippet": "Playbook PB-007: Unusual Country, Tor, or VPN Login Triage (R2) \u2014 Analyst Verification Steps\nCheck whether corporate device fingerprints appear cleanly and confirm out-of-band with the user if travel is suspected. Approve simulated revoke_session or block_ip if anomalous access coincides with MFA or file access alerts."
+        }
+      ]
+    },
+    {
+      "doc_id": "PB-008",
+      "title": "Playbook PB-008: GitHub Force Push to Default Branch (G1)",
+      "type": "playbook",
+      "tags": [
+        "github",
+        "force-push",
+        "g1",
+        "supply-chain"
+      ],
+      "mitre_ids": [
+        "T1195.002"
+      ],
+      "version": "1.0",
+      "source_path": "playbooks/PB_008_github_force_push.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PB-008#initial-assessment",
+          "section": "Initial Assessment",
+          "snippet": "Playbook PB-008: GitHub Force Push to Default Branch (G1) \u2014 Initial Assessment\nRule G1 flags forced git_push targeting protected default branches (main/master). GitHub Events API telemetry omits IP/device metadata, so triage centers on actor identity, repository target, and commit diff."
+        },
+        {
+          "chunk_id": "PB-008#simulated-response-and-verification",
+          "section": "Simulated Response and Verification",
+          "snippet": "Playbook PB-008: GitHub Force Push to Default Branch (G1) \u2014 Simulated Response and Verification\nRecommend human-approved simulated revert_force_push and revoke_github_access for the actor. Verify branch protection settings and run follow-up polling to ensure G6 triggers zero subsequent forced pushes."
+        },
+        {
+          "chunk_id": "PB-008#rollback-notes",
+          "section": "Rollback Notes",
+          "snippet": "Playbook PB-008: GitHub Force Push to Default Branch (G1) \u2014 Rollback Notes\nIf a maintainer intentionally squashed history with change-control approval, repository access can be cleanly restored after verifying commit integrity."
+        }
+      ]
+    },
+    {
+      "doc_id": "PB-009",
+      "title": "Playbook PB-009: Secret-Like Pattern in Commit Diff (G4)",
+      "type": "playbook",
+      "tags": [
+        "github",
+        "secrets",
+        "g4",
+        "critical"
+      ],
+      "mitre_ids": [
+        "T1552.001"
+      ],
+      "version": "1.0",
+      "source_path": "playbooks/PB_009_github_secret_leak.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PB-009#redaction-and-immediate-handling",
+          "section": "Redaction and Immediate Handling",
+          "snippet": "Playbook PB-009: Secret-Like Pattern in Commit Diff (G4) \u2014 Redaction and Immediate Handling\nG4 runs conservative secret detectors against commit diffs and persists only redacted previews\u2014never store or repeat raw token strings in reports or logs."
+        },
+        {
+          "chunk_id": "PB-009#simulated-credential-rotation-and-verification",
+          "section": "Simulated Credential Rotation and Verification",
+          "snippet": "Playbook PB-009: Secret-Like Pattern in Commit Diff (G4) \u2014 Simulated Credential Rotation and Verification\nPropose human-approved simulated rotate_credential targeting the impacted repository or actor. Verify via follow-up inspection that compromised credentials are invalidated and no follow-up commits expose keys."
+        }
+      ]
+    },
+    {
+      "doc_id": "PB-010",
+      "title": "Playbook PB-010: Branch or Tag Deletion Burst (G2)",
+      "type": "playbook",
+      "tags": [
+        "github",
+        "branch-deletion",
+        "g2",
+        "defense-evasion"
+      ],
+      "mitre_ids": [
+        "T1070"
+      ],
+      "version": "1.0",
+      "source_path": "playbooks/PB_010_github_branch_deletion.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PB-010#triage-steps",
+          "section": "Triage Steps",
+          "snippet": "Playbook PB-010: Branch or Tag Deletion Burst (G2) \u2014 Triage Steps\nTriggered when G2 sees three or more git_ref_deleted events by one actor inside ten minutes. Inspect whether deleted refs correspond to release tags, audit branches, or routine merged feature cleanup."
+        },
+        {
+          "chunk_id": "PB-010#simulated-containment",
+          "section": "Simulated Containment",
+          "snippet": "Playbook PB-010: Branch or Tag Deletion Burst (G2) \u2014 Simulated Containment\nIf unexpected alongside off-hours pushes or collaborator changes, recommend simulated revoke_github_access for analyst review and verify ref recovery from local mirrors."
+        }
+      ]
+    },
+    {
+      "doc_id": "PB-011",
+      "title": "Playbook PB-011: Unexpected Collaborator or Public Repo Change (G3 / G5)",
+      "type": "playbook",
+      "tags": [
+        "github",
+        "collaborator",
+        "public-repo",
+        "g3",
+        "g5"
+      ],
+      "mitre_ids": [
+        "T1098",
+        "T1078"
+      ],
+      "version": "1.0",
+      "source_path": "playbooks/PB_011_github_collaborator_public.md",
+      "url": null,
+      "chunks": [
+        {
+          "chunk_id": "PB-011#detection-context",
+          "section": "Detection Context",
+          "snippet": "Playbook PB-011: Unexpected Collaborator or Public Repo Change (G3 / G5) \u2014 Detection Context\nG3 detects collaborator_added or repo_made_public followed within thirty minutes by git_push; G5 detects first-time or off-hours direct default-branch pushes once baseline history exists."
+        },
+        {
+          "chunk_id": "PB-011#simulated-response-and-verification",
+          "section": "Simulated Response and Verification",
+          "snippet": "Playbook PB-011: Unexpected Collaborator or Public Repo Change (G3 / G5) \u2014 Simulated Response and Verification\nFor repo_made_public alerts, propose simulated make_repo_private and revoke_github_access after human confirmation; for unauthorized collaborators, propose revoke_github_access. Confirm absence of subsequent G..."
+        }
+      ]
+    }
+  ]
+}

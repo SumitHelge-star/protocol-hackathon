@@ -1,0 +1,64 @@
+{
+  "session_org": "demo-contract-002",
+  "mode": "live",
+  "pii_masked": true,
+  "incident": {
+    "id": "LIVE-INC-0001",
+    "title": "Suspicious Repository Activity: o***r",
+    "severity": "High",
+    "confidence": 85,
+    "status": "Contained",
+    "user": "o***r",
+    "ips": [],
+    "devices": [],
+    "repos": ["acme-sandbox/demo-app"],
+    "started_at": "2026-12-19T12:12:00Z",
+    "updated_at": "2026-12-19T12:20:00Z"
+  },
+  "alerts": [
+    {
+      "id": "LIVE-ALT-G1-01",
+      "rule_id": "G1",
+      "rule_name": "Force Push to Default Branch",
+      "severity": "High",
+      "confidence": 85,
+      "mitre_id": "T1195.002",
+      "mitre_name": "Compromise Software Supply Chain",
+      "user": "o***r",
+      "ip": null,
+      "device": null,
+      "repo": "acme-sandbox/demo-app",
+      "ts": "2026-12-19T12:12:00Z",
+      "evidence_event_ids": ["EVT-GH-1"]
+    }
+  ],
+  "events": [
+    {
+      "id": "EVT-GH-1",
+      "ts": "2026-12-19T12:12:00Z",
+      "type": "git_push",
+      "user": "o***r",
+      "ip": null,
+      "country": null,
+      "device": null,
+      "resource": "acme-sandbox/demo-app:refs/heads/main",
+      "status": "forced"
+    }
+  ],
+  "baselines": {},
+  "action_candidates": [
+    {
+      "action_type": "revert_force_push",
+      "target": "o***r",
+      "title": "Revert the force push (simulated) on acme-sandbox/demo-app and revoke o***r's access (simulated)",
+      "rationale": "G1 detected a force push on the default branch.",
+      "evidence_event_ids": ["EVT-GH-1"]
+    }
+  ],
+  "follow_up": {
+    "verdict": "Reopened",
+    "rule_id": "G6",
+    "offending_event_ids": ["LIVE-GHF101"],
+    "follow_up_event_ids": ["LIVE-GHF101"]
+  }
+}

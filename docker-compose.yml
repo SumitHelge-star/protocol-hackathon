@@ -1,0 +1,64 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL:-https://your-project-ref.supabase.co}
+      - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY:-your-anon-key}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY:-your-service-role-key}
+      - TRIAGEIQ_DEFAULT_ORG=${TRIAGEIQ_DEFAULT_ORG:-acme-corp}
+      - AGENT_SERVICE_URL=http://agent-service:8001
+      - AGENT_SERVICE_TOKEN=${AGENT_SERVICE_TOKEN:-replace-with-shared-secret}
+      - AGENT_TIMEOUT_SECONDS=${AGENT_TIMEOUT_SECONDS:-20}
+    depends_on:
+      agent-service:
+        condition: service_healthy
+
+  agent-service:
+    build:
+      context: ./agent-service
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8001"
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-}
+      - AGENT_SERVICE_TOKEN=${AGENT_SERVICE_TOKEN:-replace-with-shared-secret}
+      - AGENT_TIMEOUT_SECONDS=${AGENT_TIMEOUT_SECONDS:-20}
+      - AGENT_MAX_REQUESTS_PER_MINUTE=${AGENT_MAX_REQUESTS_PER_MINUTE:-12}
+      - LLM_ALLOW_LIVE_DATA=${LLM_ALLOW_LIVE_DATA:-false}
+      - AGENT_CHECKPOINT_DB=/tmp/checkpoints.sqlite
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-gemini-embedding-001}
+      - EMBEDDING_DIM=${EMBEDDING_DIM:-768}
+      - RERANKER=${RERANKER:-deterministic}
+      - RAG_TOP_K=${RAG_TOP_K:-5}
+      - RAG_RRF_K=${RAG_RRF_K:-60}
+      - RAG_ENABLED=${RAG_ENABLED:-true}
+      - RAG_MEMORY_BOOST=${RAG_MEMORY_BOOST:-0.004}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  mcp-server:
+    profiles: ["mcp"]
+    build:
+      context: ./mcp-server
+      dockerfile: Dockerfile
+    environment:
+      - TRIAGEIQ_WEB_URL=http://web:3000
+      - TRIAGEIQ_AGENT_URL=http://agent-service:8001
+      - AGENT_SERVICE_TOKEN=${AGENT_SERVICE_TOKEN:-replace-with-shared-secret}
+      - MCP_SERVER_TOKEN=${MCP_SERVER_TOKEN:-replace-with-mcp-bearer-token}
+      - MCP_TRANSPORT=streamable-http
+      - MCP_HOST=0.0.0.0
+      - MCP_PORT=8002
+      - LIVE_MODE_ENABLED=${LIVE_MODE_ENABLED:-false}
+    ports:
+      - "8002:8002"
+    depends_on:
+      - web

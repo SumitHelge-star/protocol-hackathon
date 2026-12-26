@@ -17,6 +17,7 @@ const CONSTRAINTS = [
   { title: "No real system changes", body: "Response actions only update simulated backend/session state and write a simulated log line. No external endpoint or IAM API is called." },
   { title: "Human approval required", body: "No containment step runs automatically. Every action waits for an analyst to approve or reject it." },
   { title: "Evidence for every finding", body: "Each finding links to the exact raw log lines that triggered it, so conclusions can be checked." },
+  { title: "Live mode is strictly read-only", body: "Opt-in Live mode ingests allowlisted GitHub repository events or uploaded log files under your session. Secret-like matches are redacted before persistence, and PII masking defaults to ON." },
   { title: "No secrets or credentials", body: "The code ships no keys or tokens. The AI summary uses a template that can later be swapped for an LLM call." },
 ]
 

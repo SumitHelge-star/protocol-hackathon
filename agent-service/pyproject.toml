@@ -1,0 +1,48 @@
+[project]
+name = "triageiq-agent-service"
+version = "0.1.0"
+description = "TriageIQ AI Investigator microservice using FastAPI, LangGraph, and Gemini"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115.0",
+  "uvicorn[standard]>=0.32.0",
+  "pydantic>=2.10.0",
+  "pydantic-settings>=2.7.0",
+  "langgraph>=1.0.0",
+  "langgraph-checkpoint-sqlite>=2.0.0",
+  "langchain-google-genai>=4.0.0",
+  "langchain-core>=0.3.0",
+  "sse-starlette>=2.2.0",
+  "pyyaml>=6.0",
+  "rank-bm25==0.2.2",
+  "numpy==2.5.5",
+  "faiss-cpu==1.16.1",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*", "evals*"]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3.0",
+  "pytest-asyncio>=0.25.0",
+  "httpx>=0.28.0",
+  "ruff>=0.9.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-m 'not live'"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+  "live: hits the real Gemini API when GEMINI_API_KEY is set (skipped by default)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008", "E501"]

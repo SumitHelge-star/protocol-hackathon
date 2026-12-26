@@ -1,0 +1,24 @@
+{
+  "ref": "refs/heads/main",
+  "before": "1111111111111111111111111111111111111111",
+  "after": "2222222222222222222222222222222222222222",
+  "forced": true,
+  "commits": [
+    {
+      "id": "2222222222222222222222222222222222222222",
+      "message": "Rewrite history on default branch",
+      "timestamp": "2026-12-19T13:05:00Z",
+      "author": { "username": "sec-tester" }
+    }
+  ],
+  "head_commit": {
+    "id": "2222222222222222222222222222222222222222",
+    "timestamp": "2026-12-19T13:05:00Z"
+  },
+  "repository": {
+    "full_name": "acme-sandbox/demo-app",
+    "default_branch": "main"
+  },
+  "pusher": { "name": "sec-tester" },
+  "sender": { "login": "sec-tester" }
+}

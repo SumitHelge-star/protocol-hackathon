@@ -38,3 +38,30 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# python agent-service
+agent-service/.venv/
+agent-service/__pycache__/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+agent-service/*.sqlite*
+agent-service/*.db*
+agent-service/evals/.cache/
+agent-service/evals/results/2*.json
+agent-service/kb_index/.bench_emb_cache/
+agent-service/kb_index/emb_cache/
+
+# python mcp-server
+mcp-server/.venv/
+
+# Generated test reports and local Python artifacts
+/playwright-report/
+/test-results/
+/agent-service/.cache/
+/mcp-server/.cache/
+**/*.egg-info/
+/agent-service/kb_index/
+/agent-service/evals/results/*.json
+!/agent-service/evals/results/latest.json

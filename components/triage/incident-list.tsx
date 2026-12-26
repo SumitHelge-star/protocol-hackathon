@@ -5,8 +5,8 @@ import { useMemo, useState } from "react"
 import { ChevronRight, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SEVERITY_ORDER, SEVERITY_RANK } from "@/lib/correlation"
-import { getIncidentUsers } from "@/lib/report"
-import { useDemo } from "@/lib/store"
+import { getIncidentUsers, maskActor, maskText } from "@/lib/report"
+import { resolveEffectiveMaskPii, useDemo } from "@/lib/store"
 import type { IncidentStatus, Severity } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { ConfidenceBadge, formatDateTime, SeverityBadge, StatusBadge } from "./badges"
@@ -16,6 +16,10 @@ const STATUS_OPTIONS: IncidentStatus[] = ["Open", "Awaiting Approval", "Containe
 export function IncidentList() {
   const incidents = useDemo((s) => s.incidents)
   const alertById = useDemo((s) => s.alertById)
+  const hydrated = useDemo((s) => s.hydrated)
+  const appMode = useDemo((s) => s.appMode)
+  const maskPii = useDemo((s) => s.maskPii)
+  const maskPiiByMode = useDemo((s) => s.maskPiiByMode)
   const [severityFilter, setSeverityFilter] = useState<"ALL" | Severity>("ALL")
   const [statusFilter, setStatusFilter] = useState<"ALL" | IncidentStatus>("ALL")
   const [query, setQuery] = useState("")
@@ -60,11 +64,23 @@ export function IncidentList() {
       <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border p-10 text-center">
         <p className="font-medium">No incidents yet</p>
         <p className="text-sm text-muted-foreground">
-          Stream logs from the{" "}
-          <Link href="/" className="text-primary underline-offset-4 hover:underline">
-            dashboard
-          </Link>{" "}
-          to let the detection rules raise alerts.
+          {appMode === "live" ? (
+            <>
+              Ingest logs in{" "}
+              <Link href="/sources" className="text-primary underline underline-offset-4 hover:text-primary/80">
+                Sources
+              </Link>{" "}
+              and run detection on the dashboard to raise alerts.
+            </>
+          ) : (
+            <>
+              Stream logs from the{" "}
+              <Link href="/" className="text-primary underline underline-offset-4 hover:text-primary/80">
+                dashboard
+              </Link>{" "}
+              to let the detection rules raise alerts.
+            </>
+          )}
         </p>
       </div>
     )
@@ -131,6 +147,16 @@ export function IncidentList() {
             const incAlerts = inc.alertIds.map((id) => alertById[id]).filter(Boolean)
             const rules = [...new Set(incAlerts.map((a) => a.ruleId))]
             const usersInfo = getIncidentUsers(inc, incAlerts)
+            const primaryUser = usersInfo.users[0] ?? inc.user
+            const effectiveMask = resolveEffectiveMaskPii(
+              { appMode, maskPii, hydrated, maskPiiByMode },
+              inc.id.startsWith("LIVE-"),
+            )
+            const maskedLabel =
+              usersInfo.extraCount > 0
+                ? `${maskActor(primaryUser, effectiveMask)} +${usersInfo.extraCount}`
+                : maskActor(primaryUser, effectiveMask)
+            const srcSummary = inc.ips.length ? inc.ips.join(", ") : "no IP"
             return (
               <li key={inc.id}>
                 <Link
@@ -149,13 +175,15 @@ export function IncidentList() {
                       <ConfidenceBadge value={inc.confidence} />
                       {usersInfo.extraCount > 0 ? (
                         <span className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-                          {usersInfo.label}
+                          {maskedLabel}
                         </span>
                       ) : null}
                     </div>
-                    <span className="font-medium text-pretty">{inc.title}</span>
+                    <span className="font-medium text-pretty">
+                      {maskText(inc.title, usersInfo.users, effectiveMask)}
+                    </span>
                     <span className="font-mono text-xs text-muted-foreground">
-                      user {usersInfo.label} · rules {rules.join(" ")} · {inc.alertIds.length} alerts · {inc.eventIds.length} events · src {inc.ips.join(", ")} · {formatDateTime(inc.updatedAt)}
+                      user {maskedLabel} · rules {rules.join(" ")} · {inc.alertIds.length} alerts · {inc.eventIds.length} events · src {srcSummary} · {formatDateTime(inc.updatedAt)}
                     </span>
                   </div>
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

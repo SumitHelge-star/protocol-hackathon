@@ -28,12 +28,33 @@ export class InMemorySupabaseMock {
     response_actions: [],
     audit_log: [],
     verification_runs: [],
+    ai_investigations: [],
+    analyst_feedback: [],
+    agent_memories: [],
+    org_preferences: [],
+    decision_outcomes: [],
     demo_sessions: [],
+    ingest_sources: [],
+    rate_limits: [],
   }
   private auditSeq = 1
+  private rateCounts = new Map<string, number>()
 
   from(table: string) {
     return new MockQueryBuilder(this, table)
+  }
+
+  rpc(fn: string, args: Record<string, unknown>) {
+    if (fn === "increment_rate_limit") {
+      const key = String(args.p_key ?? "")
+      const windowSec = Math.max(1, Number(args.p_window_seconds ?? 60))
+      const bucket = Math.floor(Date.now() / (windowSec * 1000))
+      const fullKey = `${key}:${bucket}`
+      const next = (this.rateCounts.get(fullKey) ?? 0) + 1
+      this.rateCounts.set(fullKey, next)
+      return Promise.resolve({ data: next, error: null })
+    }
+    return Promise.resolve({ data: null, error: { message: `RPC ${fn} not mocked` } })
   }
 
   asClient(): TypedSupabaseClient {
@@ -132,8 +153,15 @@ export class InMemorySupabaseMock {
       const written: Row[] = []
 
       for (const rawItem of items) {
+        const defaults: Row =
+          op.table === "log_events"
+            ? { source_kind: "synthetic" }
+            : op.table === "alerts" || op.table === "incidents" || op.table === "response_actions"
+              ? { mode: "demo" }
+              : {}
         const item: Row = {
           created_at: new Date().toISOString(),
+          ...defaults,
           ...rawItem,
         }
         if (op.table === "audit_log" && item.id === undefined) {
@@ -141,7 +169,14 @@ export class InMemorySupabaseMock {
         }
         const idx =
           op.action === "upsert"
-            ? rows.findIndex((existing) => keys.every((k) => existing[k] === item[k]))
+            ? rows.findIndex((existing) =>
+                keys.every((k) => {
+                  if (k === "external_id" && (item[k] === null || item[k] === undefined)) {
+                    return false
+                  }
+                  return existing[k] === item[k]
+                }),
+              )
             : -1
         if (idx >= 0) {
           const prev = { ...rows[idx] }
@@ -258,6 +293,11 @@ class MockQueryBuilder {
 
   gte(col: string, val: string) {
     this.op.filters.push((r) => String(r[col] ?? "") >= val)
+    return this
+  }
+
+  gt(col: string, val: string) {
+    this.op.filters.push((r) => String(r[col] ?? "") > val)
     return this
   }
 
